@@ -219,6 +219,8 @@ class TestTimeout:
         result = execute_python("while True: pass", timeout=2)
         assert not result['success']
         assert 'timed out' in result['error'].lower()
+        import threading
+        assert not any(t.name == 'NavixSandboxWorker' for t in threading.enumerate())
 
     def test_long_computation_timeout(self):
         """Long computations should timeout."""

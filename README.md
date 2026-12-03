@@ -130,7 +130,7 @@ The on-device model generates OpenAI-compatible responses which the Python agent
 
 - Android device (API 24+) — iOS support is possible in the future
 - **Cloud mode:** Claude API key or credentials for an OpenAI-compatible endpoint
-- **Offline mode:** No API key or internet needed — download an on-device model from Settings
+- **Offline mode:** No API key or internet needed — import a GGUF model from Settings
 
 ### Installation
 
@@ -150,15 +150,12 @@ cd navixmind
 # Install Flutter dependencies
 flutter pub get
 
-# Build MLC LLM native libraries (required for on-device inference)
-# Prerequisites: cmake, rust, Android NDK 27+, mlc_llm Python package
-pip install --pre -U -f https://mlc.ai/wheels mlc-llm-nightly mlc-ai-nightly
-mlc_llm package --config mlc-package-config.json
-cp -r dist/lib/mlc4j/ android/mlc4j/
+# Build arm64 llama.cpp GPU/NPU/CPU runtime (Snapdragon toolchain image + Hexagon SDK required)
+bash android/llama-native/build.sh
 
 # Build debug APK
 export JAVA_HOME="/path/to/jdk17"
-flutter build apk --debug
+flutter build apk --debug --target-platform android-arm64
 
 # Install on connected device
 adb install build/app/outputs/flutter-apk/app-debug.apk
@@ -170,7 +167,7 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 2. Accept Terms of Service and Privacy Policy
 3. Choose your AI mode:
    - **Cloud mode:** Configure Claude or an OpenAI-compatible API in Settings
-   - **Offline mode:** Go to Settings → On-Device Models, download a model
+   - **Offline mode:** Import a GGUF file from Settings
 4. Start chatting!
 
 ## Configuration
@@ -181,7 +178,7 @@ Access Settings (gear icon) to configure:
 |---------|-------------|---------|
 | AI Mode | Cloud (Claude API) or Offline (on-device) | Cloud |
 | Preferred Model | Claude model (auto/opus/sonnet/haiku) | auto |
-| On-Device Model | Local model (0.5B/1.5B/3B) | — |
+| On-Device Model | Imported GGUF file | — |
 | Tool Timeout | Max seconds per tool execution | 30s |
 | Max Steps | Reasoning steps before stopping | 50 |
 | Max Tool Calls | Tool executions per query | 50 |
@@ -201,8 +198,8 @@ navixmind/
 ├── python/                    # Python agent code
 │   └── navixmind/            # ReAct agent, tools, local LLM client
 ├── android/
-│   ├── app/src/main/kotlin/  # Kotlin bridge, MLC inference, model downloads
-│   └── mlc4j/                # MLC LLM native library (built via mlc_llm package)
+│   ├── app/src/main/kotlin/  # Kotlin bridge and llama.cpp local inference
+│   └── llama-native/         # llama.cpp JNI wrapper and native build scripts
 ├── test/                     # Dart tests
 ├── python/tests/             # Python tests
 └── www/                      # Website (navixmind.ai)
@@ -215,11 +212,11 @@ navixmind/
 | UI | Flutter 3.x |
 | Python Runtime | Chaquopy |
 | Cloud AI | Claude (Anthropic) or OpenAI-compatible API |
-| On-Device AI | MLC LLM + Qwen2.5-Coder (q4f16_0) |
+| On-Device AI | llama.cpp GGUF, Hexagon NPU / OpenCL GPU / CPU fallback |
 | Video/Audio | FFmpeg Kit |
 | Database | Isar |
 | Secure Storage | Flutter Secure Storage |
-| Model Downloads | OkHttp (chunked, resumable) |
+| Local Models | User-imported GGUF files |
 
 ## Development
 

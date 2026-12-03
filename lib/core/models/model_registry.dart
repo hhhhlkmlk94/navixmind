@@ -1,19 +1,17 @@
 /// Model registry for cloud and offline (on-device) models.
 ///
-/// Cloud models are Claude API models. Offline models are local LLMs
-/// that run on-device via MLC LLM (Qwen2.5-Coder family).
+/// Offline models are user-imported GGUF files loaded by llama.cpp.
 
 enum ModelProvider { cloud, offline }
 
-enum ModelDownloadState { notDownloaded, downloading, downloaded, error }
+enum ModelAvailability { checking, ready, missing, error }
 
 class ModelInfo {
   final String id;
   final String displayName;
   final String description;
   final ModelProvider provider;
-  final String? huggingFaceRepo;
-  final String? mlcModelLib;
+  final String? filePath;
   final int? estimatedSizeBytes;
   final String? apiModelId;
   final bool isResearchOnly;
@@ -24,8 +22,7 @@ class ModelInfo {
     required this.displayName,
     required this.description,
     required this.provider,
-    this.huggingFaceRepo,
-    this.mlcModelLib,
+    this.filePath,
     this.estimatedSizeBytes,
     this.apiModelId,
     this.isResearchOnly = false,
@@ -34,31 +31,17 @@ class ModelInfo {
 
   bool get isOffline => provider == ModelProvider.offline;
   bool get isCloud => provider == ModelProvider.cloud;
-
-  /// Human-readable estimated size (e.g. "400 MB", "1.0 GB").
-  String get estimatedSizeFormatted {
-    if (estimatedSizeBytes == null) return '';
-    final bytes = estimatedSizeBytes!;
-    if (bytes >= 1024 * 1024 * 1024) {
-      final gb = bytes / (1024 * 1024 * 1024);
-      return '${gb.toStringAsFixed(1)} GB';
-    }
-    final mb = bytes / (1024 * 1024);
-    return '${mb.toStringAsFixed(0)} MB';
-  }
 }
 
 class OfflineModelState {
   final String modelId;
-  ModelDownloadState downloadState;
-  double downloadProgress;
+  ModelAvailability availability;
   int? diskUsageBytes;
   String? errorMessage;
 
   OfflineModelState({
     required this.modelId,
-    this.downloadState = ModelDownloadState.notDownloaded,
-    this.downloadProgress = 0.0,
+    this.availability = ModelAvailability.missing,
     this.diskUsageBytes,
     this.errorMessage,
   });
@@ -76,15 +59,13 @@ class OfflineModelState {
   }
 
   OfflineModelState copyWith({
-    ModelDownloadState? downloadState,
-    double? downloadProgress,
+    ModelAvailability? availability,
     int? diskUsageBytes,
     String? errorMessage,
   }) {
     return OfflineModelState(
       modelId: modelId,
-      downloadState: downloadState ?? this.downloadState,
-      downloadProgress: downloadProgress ?? this.downloadProgress,
+      availability: availability ?? this.availability,
       diskUsageBytes: diskUsageBytes ?? this.diskUsageBytes,
       errorMessage: errorMessage ?? this.errorMessage,
     );
@@ -93,6 +74,8 @@ class OfflineModelState {
 
 class ModelRegistry {
   ModelRegistry._();
+
+  static final Map<String, ModelInfo> _importedModels = {};
 
   // -- Cloud models --
 
@@ -130,65 +113,19 @@ class ModelRegistry {
 
   static const cloudModels = [auto, opus, sonnet, haiku];
 
-  // -- Offline models (MLC LLM quantized) --
+  // User-imported GGUF files. The registry intentionally has no built-in model
+  // whitelist; llama.cpp determines architecture/backend compatibility at load.
+  static List<ModelInfo> get offlineModels =>
+      List.unmodifiable(_importedModels.values);
 
-  static const qwen05b = ModelInfo(
-    id: 'qwen2.5-coder-0.5b',
-    displayName: 'Qwen 0.5B Coder',
-    description: 'Smallest, fastest — good for simple tasks',
-    provider: ModelProvider.offline,
-    huggingFaceRepo: 'alexandertaboriskiy/Qwen2.5-Coder-0.5B-Instruct-q4f16_0-MLC',
-    mlcModelLib: 'qwen2_q4f16_0_ce81ef8767dfb3f843c79deb0b3f66fc',
-    estimatedSizeBytes: 400 * 1024 * 1024, // ~400 MB
-    licenseName: 'Apache-2.0',
-  );
+  static void registerImported(ModelInfo model) {
+    if (!model.isOffline || model.filePath == null) {
+      throw ArgumentError('Imported models need a local file path');
+    }
+    _importedModels[model.id] = model;
+  }
 
-  static const qwen15b = ModelInfo(
-    id: 'qwen2.5-coder-1.5b',
-    displayName: 'Qwen 1.5B Coder',
-    description: 'Balanced speed and quality',
-    provider: ModelProvider.offline,
-    huggingFaceRepo: 'alexandertaboriskiy/Qwen2.5-Coder-1.5B-Instruct-q4f16_0-MLC',
-    mlcModelLib: 'qwen2_q4f16_0_1be22ffdc6429c5019af9af8dae22086',
-    estimatedSizeBytes: 1024 * 1024 * 1024, // ~1.0 GB
-    licenseName: 'Apache-2.0',
-  );
-
-  static const qwen3b = ModelInfo(
-    id: 'qwen2.5-coder-3b',
-    displayName: 'Qwen 3B Coder',
-    description: 'Best offline quality, uses more storage',
-    provider: ModelProvider.offline,
-    huggingFaceRepo: 'alexandertaboriskiy/Qwen2.5-Coder-3B-Instruct-q4f16_0-MLC',
-    mlcModelLib: 'qwen2_q4f16_0_ecc0cde57625a5817018e8d547361bb3',
-    estimatedSizeBytes: 1932735283, // ~1.8 GB (1.8 * 1024^3)
-    isResearchOnly: true,
-    licenseName: 'Qwen Research License',
-  );
-
-  static const ministral3b = ModelInfo(
-    id: 'ministral-3-3b',
-    displayName: 'Ministral 3B',
-    description: 'Newest, edge-optimized — native tool calling',
-    provider: ModelProvider.offline,
-    huggingFaceRepo: 'alexandertaboriskiy/Ministral-3-3B-Instruct-2512-q4f16_0-MLC',
-    mlcModelLib: 'ministral3_q4f16_0_68e08feb72d08c3826f6a0b3623b81fc',
-    estimatedSizeBytes: 1946443381, // 1.95 GB
-    licenseName: 'Apache-2.0',
-  );
-
-  static const qwen3_4b = ModelInfo(
-    id: 'qwen3-4b',
-    displayName: 'Qwen3 4B',
-    description: 'Best quality, /think mode — strongest tool use',
-    provider: ModelProvider.offline,
-    huggingFaceRepo: 'alexandertaboriskiy/Qwen3-4B-q4f16_0-MLC',
-    mlcModelLib: 'qwen3_q4f16_0_744427a6c2d881a41e79d0bfb2a540dc',
-    estimatedSizeBytes: 2278983910, // 2.28 GB
-    licenseName: 'Apache-2.0',
-  );
-
-  static const offlineModels = [qwen05b, qwen15b, qwen3b, ministral3b, qwen3_4b];
+  static void unregisterImported(String id) => _importedModels.remove(id);
 
   static List<ModelInfo> get allModels => [...cloudModels, ...offlineModels];
 
@@ -199,7 +136,4 @@ class ModelRegistry {
     }
     return null;
   }
-
-  /// The directory name for a given offline model inside `mlc_models/`.
-  static String getModelDirName(String modelId) => modelId;
 }

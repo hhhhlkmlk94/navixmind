@@ -27,221 +27,235 @@ void _registerExtraLicenses() {
   LicenseRegistry.addLicense(() async* {
     const entries = <(String package, String license, String text)>[
       // Python packages (runtime, via Chaquopy)
-      ('requests', 'Apache-2.0',
-          'Copyright 2019 Kenneth Reitz\n\n'
-              'Licensed under the Apache License, Version 2.0 (the "License"); '
-              'you may not use this file except in compliance with the License. '
-              'You may obtain a copy of the License at\n\n'
-              '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
-              'Unless required by applicable law or agreed to in writing, software '
-              'distributed under the License is distributed on an "AS IS" BASIS, '
-              'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'),
-      ('beautifulsoup4', 'MIT',
-          'Copyright (c) Leonard Richardson\n\n'
-              'Permission is hereby granted, free of charge, to any person obtaining a copy '
-              'of this software and associated documentation files (the "Software"), to deal '
-              'in the Software without restriction, including without limitation the rights '
-              'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell '
-              'copies of the Software, and to permit persons to whom the Software is '
-              'furnished to do so, subject to the following conditions:\n\n'
-              'The above copyright notice and this permission notice shall be included in all '
-              'copies or substantial portions of the Software.\n\n'
-              'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.'),
-      ('lxml', 'BSD-3-Clause',
-          'Copyright (c) lxml project\n\n'
-              'Redistribution and use in source and binary forms, with or without '
-              'modification, are permitted provided that the following conditions are met:\n\n'
-              '1. Redistributions of source code must retain the above copyright notice.\n'
-              '2. Redistributions in binary form must reproduce the above copyright notice.\n'
-              '3. Neither the name of the project nor the names of its contributors may be '
-              'used to endorse or promote products derived from this software without '
-              'specific prior written permission.\n\n'
-              'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'),
-      ('pypdf', 'BSD-3-Clause',
-          'Copyright (c) pypdf contributors\n\n'
-              'Redistribution and use in source and binary forms, with or without '
-              'modification, are permitted provided that the following conditions are met:\n\n'
-              '1. Redistributions of source code must retain the above copyright notice.\n'
-              '2. Redistributions in binary form must reproduce the above copyright notice.\n'
-              '3. Neither the name of the project nor the names of its contributors may be '
-              'used to endorse or promote products derived from this software without '
-              'specific prior written permission.\n\n'
-              'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'),
-      ('reportlab', 'BSD-3-Clause',
-          'Copyright (c) ReportLab Europe Ltd. 2000-2024\n\n'
-              'Redistribution and use in source and binary forms, with or without '
-              'modification, are permitted provided that the following conditions are met:\n\n'
-              '1. Redistributions of source code must retain the above copyright notice.\n'
-              '2. Redistributions in binary form must reproduce the above copyright notice.\n'
-              '3. Neither the name of the project nor the names of its contributors may be '
-              'used to endorse or promote products derived from this software without '
-              'specific prior written permission.\n\n'
-              'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'),
-      ('python-docx', 'MIT',
-          'Copyright (c) Steve Canny\n\n'
-              'Permission is hereby granted, free of charge, to any person obtaining a copy '
-              'of this software and associated documentation files (the "Software"), to deal '
-              'in the Software without restriction, including without limitation the rights '
-              'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell '
-              'copies of the Software, and to permit persons to whom the Software is '
-              'furnished to do so, subject to the following conditions:\n\n'
-              'The above copyright notice and this permission notice shall be included in all '
-              'copies or substantial portions of the Software.\n\n'
-              'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.'),
-      ('Pillow', 'HPND',
-          'The Python Imaging Library (PIL) is\n\n'
-              '    Copyright (c) 1997-2011 by Secret Labs AB\n'
-              '    Copyright (c) 1995-2011 by Fredrik Lundh and contributors\n\n'
-              'Pillow is the friendly PIL fork. It is\n\n'
-              '    Copyright (c) 2010-2024 by Jeffrey A. Clark and contributors\n\n'
-              'Like PIL, Pillow is licensed under the open source HPND License.'),
-      ('yt-dlp', 'Unlicense',
-          'This is free and unencumbered software released into the public domain.\n\n'
-              'Anyone is free to copy, modify, publish, use, compile, sell, or distribute '
-              'this software, either in source code form or as a compiled binary, for any '
-              'purpose, commercial or non-commercial, and by any means.'),
-      ('numpy', 'BSD-3-Clause',
-          'Copyright (c) 2005-2024 NumPy Developers\n\n'
-              'Redistribution and use in source and binary forms, with or without '
-              'modification, are permitted provided that the following conditions are met:\n\n'
-              '1. Redistributions of source code must retain the above copyright notice.\n'
-              '2. Redistributions in binary form must reproduce the above copyright notice.\n'
-              '3. Neither the name of the project nor the names of its contributors may be '
-              'used to endorse or promote products derived from this software without '
-              'specific prior written permission.\n\n'
-              'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'),
-      ('pandas', 'BSD-3-Clause',
-          'Copyright (c) 2008-2024 AQR Capital Management, LLC, Lambda Foundry, Inc. '
-              'and PyData Development Team\n\n'
-              'Redistribution and use in source and binary forms, with or without '
-              'modification, are permitted provided that the following conditions are met:\n\n'
-              '1. Redistributions of source code must retain the above copyright notice.\n'
-              '2. Redistributions in binary form must reproduce the above copyright notice.\n'
-              '3. Neither the name of the project nor the names of its contributors may be '
-              'used to endorse or promote products derived from this software without '
-              'specific prior written permission.\n\n'
-              'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'),
-      ('matplotlib', 'PSF-based',
-          'Copyright (c) 2012-2024 Matplotlib Development Team\n\n'
-              'Matplotlib is licensed under the terms of a license based on the '
-              'Python Software Foundation (PSF) license.\n\n'
-              '1. This LICENSE AGREEMENT is between the Matplotlib Development Team '
-              'and the Individual or Organization ("Licensee") accessing and otherwise '
-              'using matplotlib software in source or binary form and its associated '
-              'documentation.\n\n'
-              '2. Subject to the terms and conditions of this License Agreement, the '
-              'Matplotlib Development Team hereby grants Licensee a nonexclusive, '
-              'royalty-free, world-wide license to reproduce, analyze, test, perform '
-              'and/or display publicly, prepare derivative works, distribute, and '
-              'otherwise use matplotlib alone or in any derivative version.\n\n'
-              'https://matplotlib.org/stable/users/project/license.html'),
-      ('python-dateutil', 'Apache-2.0 / BSD',
-          'Copyright (c) Gustavo Niemeyer, Paul Ganssle\n\n'
-              'Licensed under the Apache License, Version 2.0, or the BSD 3-Clause License, '
-              'at your option.'),
-      ('urllib3', 'MIT',
-          'Copyright (c) Andrey Petrov and contributors\n\n'
-              'Permission is hereby granted, free of charge, to any person obtaining a copy '
-              'of this software and associated documentation files (the "Software"), to deal '
-              'in the Software without restriction, including without limitation the rights '
-              'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell '
-              'copies of the Software, and to permit persons to whom the Software is '
-              'furnished to do so, subject to the following conditions:\n\n'
-              'The above copyright notice and this permission notice shall be included in all '
-              'copies or substantial portions of the Software.\n\n'
-              'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.'),
+      (
+        'requests',
+        'Apache-2.0',
+        'Copyright 2019 Kenneth Reitz\n\n'
+            'Licensed under the Apache License, Version 2.0 (the "License"); '
+            'you may not use this file except in compliance with the License. '
+            'You may obtain a copy of the License at\n\n'
+            '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
+            'Unless required by applicable law or agreed to in writing, software '
+            'distributed under the License is distributed on an "AS IS" BASIS, '
+            'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'
+      ),
+      (
+        'beautifulsoup4',
+        'MIT',
+        'Copyright (c) Leonard Richardson\n\n'
+            'Permission is hereby granted, free of charge, to any person obtaining a copy '
+            'of this software and associated documentation files (the "Software"), to deal '
+            'in the Software without restriction, including without limitation the rights '
+            'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell '
+            'copies of the Software, and to permit persons to whom the Software is '
+            'furnished to do so, subject to the following conditions:\n\n'
+            'The above copyright notice and this permission notice shall be included in all '
+            'copies or substantial portions of the Software.\n\n'
+            'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.'
+      ),
+      (
+        'lxml',
+        'BSD-3-Clause',
+        'Copyright (c) lxml project\n\n'
+            'Redistribution and use in source and binary forms, with or without '
+            'modification, are permitted provided that the following conditions are met:\n\n'
+            '1. Redistributions of source code must retain the above copyright notice.\n'
+            '2. Redistributions in binary form must reproduce the above copyright notice.\n'
+            '3. Neither the name of the project nor the names of its contributors may be '
+            'used to endorse or promote products derived from this software without '
+            'specific prior written permission.\n\n'
+            'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'
+      ),
+      (
+        'pypdf',
+        'BSD-3-Clause',
+        'Copyright (c) pypdf contributors\n\n'
+            'Redistribution and use in source and binary forms, with or without '
+            'modification, are permitted provided that the following conditions are met:\n\n'
+            '1. Redistributions of source code must retain the above copyright notice.\n'
+            '2. Redistributions in binary form must reproduce the above copyright notice.\n'
+            '3. Neither the name of the project nor the names of its contributors may be '
+            'used to endorse or promote products derived from this software without '
+            'specific prior written permission.\n\n'
+            'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'
+      ),
+      (
+        'reportlab',
+        'BSD-3-Clause',
+        'Copyright (c) ReportLab Europe Ltd. 2000-2024\n\n'
+            'Redistribution and use in source and binary forms, with or without '
+            'modification, are permitted provided that the following conditions are met:\n\n'
+            '1. Redistributions of source code must retain the above copyright notice.\n'
+            '2. Redistributions in binary form must reproduce the above copyright notice.\n'
+            '3. Neither the name of the project nor the names of its contributors may be '
+            'used to endorse or promote products derived from this software without '
+            'specific prior written permission.\n\n'
+            'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'
+      ),
+      (
+        'python-docx',
+        'MIT',
+        'Copyright (c) Steve Canny\n\n'
+            'Permission is hereby granted, free of charge, to any person obtaining a copy '
+            'of this software and associated documentation files (the "Software"), to deal '
+            'in the Software without restriction, including without limitation the rights '
+            'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell '
+            'copies of the Software, and to permit persons to whom the Software is '
+            'furnished to do so, subject to the following conditions:\n\n'
+            'The above copyright notice and this permission notice shall be included in all '
+            'copies or substantial portions of the Software.\n\n'
+            'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.'
+      ),
+      (
+        'Pillow',
+        'HPND',
+        'The Python Imaging Library (PIL) is\n\n'
+            '    Copyright (c) 1997-2011 by Secret Labs AB\n'
+            '    Copyright (c) 1995-2011 by Fredrik Lundh and contributors\n\n'
+            'Pillow is the friendly PIL fork. It is\n\n'
+            '    Copyright (c) 2010-2024 by Jeffrey A. Clark and contributors\n\n'
+            'Like PIL, Pillow is licensed under the open source HPND License.'
+      ),
+      (
+        'yt-dlp',
+        'Unlicense',
+        'This is free and unencumbered software released into the public domain.\n\n'
+            'Anyone is free to copy, modify, publish, use, compile, sell, or distribute '
+            'this software, either in source code form or as a compiled binary, for any '
+            'purpose, commercial or non-commercial, and by any means.'
+      ),
+      (
+        'numpy',
+        'BSD-3-Clause',
+        'Copyright (c) 2005-2024 NumPy Developers\n\n'
+            'Redistribution and use in source and binary forms, with or without '
+            'modification, are permitted provided that the following conditions are met:\n\n'
+            '1. Redistributions of source code must retain the above copyright notice.\n'
+            '2. Redistributions in binary form must reproduce the above copyright notice.\n'
+            '3. Neither the name of the project nor the names of its contributors may be '
+            'used to endorse or promote products derived from this software without '
+            'specific prior written permission.\n\n'
+            'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'
+      ),
+      (
+        'pandas',
+        'BSD-3-Clause',
+        'Copyright (c) 2008-2024 AQR Capital Management, LLC, Lambda Foundry, Inc. '
+            'and PyData Development Team\n\n'
+            'Redistribution and use in source and binary forms, with or without '
+            'modification, are permitted provided that the following conditions are met:\n\n'
+            '1. Redistributions of source code must retain the above copyright notice.\n'
+            '2. Redistributions in binary form must reproduce the above copyright notice.\n'
+            '3. Neither the name of the project nor the names of its contributors may be '
+            'used to endorse or promote products derived from this software without '
+            'specific prior written permission.\n\n'
+            'THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS".'
+      ),
+      (
+        'matplotlib',
+        'PSF-based',
+        'Copyright (c) 2012-2024 Matplotlib Development Team\n\n'
+            'Matplotlib is licensed under the terms of a license based on the '
+            'Python Software Foundation (PSF) license.\n\n'
+            '1. This LICENSE AGREEMENT is between the Matplotlib Development Team '
+            'and the Individual or Organization ("Licensee") accessing and otherwise '
+            'using matplotlib software in source or binary form and its associated '
+            'documentation.\n\n'
+            '2. Subject to the terms and conditions of this License Agreement, the '
+            'Matplotlib Development Team hereby grants Licensee a nonexclusive, '
+            'royalty-free, world-wide license to reproduce, analyze, test, perform '
+            'and/or display publicly, prepare derivative works, distribute, and '
+            'otherwise use matplotlib alone or in any derivative version.\n\n'
+            'https://matplotlib.org/stable/users/project/license.html'
+      ),
+      (
+        'python-dateutil',
+        'Apache-2.0 / BSD',
+        'Copyright (c) Gustavo Niemeyer, Paul Ganssle\n\n'
+            'Licensed under the Apache License, Version 2.0, or the BSD 3-Clause License, '
+            'at your option.'
+      ),
+      (
+        'urllib3',
+        'MIT',
+        'Copyright (c) Andrey Petrov and contributors\n\n'
+            'Permission is hereby granted, free of charge, to any person obtaining a copy '
+            'of this software and associated documentation files (the "Software"), to deal '
+            'in the Software without restriction, including without limitation the rights '
+            'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell '
+            'copies of the Software, and to permit persons to whom the Software is '
+            'furnished to do so, subject to the following conditions:\n\n'
+            'The above copyright notice and this permission notice shall be included in all '
+            'copies or substantial portions of the Software.\n\n'
+            'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.'
+      ),
       // Native / Android libraries
-      ('FFmpeg (via ffmpeg_kit)', 'LGPL-3.0',
-          'Copyright (c) FFmpeg contributors\n\n'
-              'FFmpeg is free software; you can redistribute it and/or modify it under the '
-              'terms of the GNU Lesser General Public License as published by the Free '
-              'Software Foundation; either version 3 of the License, or (at your option) '
-              'any later version.\n\n'
-              'FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY '
-              'WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR '
-              'A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.'),
-      ('Chaquopy', 'MIT',
-          'Copyright (c) Chaquo Ltd\n\n'
-              'Permission is hereby granted, free of charge, to any person obtaining a copy '
-              'of this software and associated documentation files (the "Software"), to deal '
-              'in the Software without restriction, including without limitation the rights '
-              'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell '
-              'copies of the Software, and to permit persons to whom the Software is '
-              'furnished to do so, subject to the following conditions:\n\n'
-              'The above copyright notice and this permission notice shall be included in all '
-              'copies or substantial portions of the Software.\n\n'
-              'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.'),
-      ('ML Kit Text Recognition', 'Google APIs Terms of Service',
-          'Copyright (c) Google LLC\n\n'
-              'Use of ML Kit is subject to the Google APIs Terms of Service and the '
-              'Google ML Kit Terms of Service.\n\n'
-              'https://developers.google.com/ml-kit/terms'),
-      ('ML Kit Face Detection', 'Google APIs Terms of Service',
-          'Copyright (c) Google LLC\n\n'
-              'Use of ML Kit is subject to the Google APIs Terms of Service and the '
-              'Google ML Kit Terms of Service.\n\n'
-              'https://developers.google.com/ml-kit/terms'),
-      ('Firebase', 'Apache-2.0',
-          'Copyright (c) Google LLC\n\n'
-              'Licensed under the Apache License, Version 2.0 (the "License"); '
-              'you may not use this file except in compliance with the License. '
-              'You may obtain a copy of the License at\n\n'
-              '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
-              'Unless required by applicable law or agreed to in writing, software '
-              'distributed under the License is distributed on an "AS IS" BASIS, '
-              'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'),
-      ('Kotlin Coroutines', 'Apache-2.0',
-          'Copyright (c) JetBrains s.r.o. and Kotlin Programming Language contributors\n\n'
-              'Licensed under the Apache License, Version 2.0 (the "License"); '
-              'you may not use this file except in compliance with the License. '
-              'You may obtain a copy of the License at\n\n'
-              '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
-              'Unless required by applicable law or agreed to in writing, software '
-              'distributed under the License is distributed on an "AS IS" BASIS, '
-              'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'),
-      // On-device LLM inference
-      ('MLC LLM', 'Apache-2.0',
-          'Copyright (c) 2023-2025 MLC LLM Contributors\n\n'
-              'Licensed under the Apache License, Version 2.0 (the "License"); '
-              'you may not use this file except in compliance with the License. '
-              'You may obtain a copy of the License at\n\n'
-              '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
-              'Unless required by applicable law or agreed to in writing, software '
-              'distributed under the License is distributed on an "AS IS" BASIS, '
-              'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'),
-      ('Qwen2.5-Coder 0.5B / 1.5B', 'Apache-2.0',
-          'Copyright (c) 2024 Alibaba Cloud\n\n'
-              'Licensed under the Apache License, Version 2.0 (the "License"); '
-              'you may not use this file except in compliance with the License. '
-              'You may obtain a copy of the License at\n\n'
-              '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
-              'Unless required by applicable law or agreed to in writing, software '
-              'distributed under the License is distributed on an "AS IS" BASIS, '
-              'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'),
-      ('Ministral-3-3B-Instruct', 'Apache-2.0',
-          'Copyright (c) 2024-2025 Mistral AI\n\n'
-              'Licensed under the Apache License, Version 2.0 (the "License"); '
-              'you may not use this file except in compliance with the License. '
-              'You may obtain a copy of the License at\n\n'
-              '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
-              'Unless required by applicable law or agreed to in writing, software '
-              'distributed under the License is distributed on an "AS IS" BASIS, '
-              'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'),
-      ('Qwen3 4B', 'Apache-2.0',
-          'Copyright (c) 2025 Alibaba Cloud\n\n'
-              'Licensed under the Apache License, Version 2.0 (the "License"); '
-              'you may not use this file except in compliance with the License. '
-              'You may obtain a copy of the License at\n\n'
-              '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
-              'Unless required by applicable law or agreed to in writing, software '
-              'distributed under the License is distributed on an "AS IS" BASIS, '
-              'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'),
-      ('Qwen2.5-Coder 3B', 'Qwen Research License',
-          'Copyright (c) 2024 Alibaba Cloud. All Rights Reserved.\n\n'
-              'Qwen2.5-Coder-3B-Instruct is licensed under the Qwen Research License Agreement. '
-              'This license permits non-commercial use only. Commercial use requires a separate '
-              'license from Alibaba Cloud.\n\n'
-              'https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE'),
+      (
+        'FFmpeg (via ffmpeg_kit)',
+        'LGPL-3.0',
+        'Copyright (c) FFmpeg contributors\n\n'
+            'FFmpeg is free software; you can redistribute it and/or modify it under the '
+            'terms of the GNU Lesser General Public License as published by the Free '
+            'Software Foundation; either version 3 of the License, or (at your option) '
+            'any later version.\n\n'
+            'FFmpeg is distributed in the hope that it will be useful, but WITHOUT ANY '
+            'WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR '
+            'A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.'
+      ),
+      (
+        'Chaquopy',
+        'MIT',
+        'Copyright (c) Chaquo Ltd\n\n'
+            'Permission is hereby granted, free of charge, to any person obtaining a copy '
+            'of this software and associated documentation files (the "Software"), to deal '
+            'in the Software without restriction, including without limitation the rights '
+            'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell '
+            'copies of the Software, and to permit persons to whom the Software is '
+            'furnished to do so, subject to the following conditions:\n\n'
+            'The above copyright notice and this permission notice shall be included in all '
+            'copies or substantial portions of the Software.\n\n'
+            'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.'
+      ),
+      (
+        'ML Kit Text Recognition',
+        'Google APIs Terms of Service',
+        'Copyright (c) Google LLC\n\n'
+            'Use of ML Kit is subject to the Google APIs Terms of Service and the '
+            'Google ML Kit Terms of Service.\n\n'
+            'https://developers.google.com/ml-kit/terms'
+      ),
+      (
+        'ML Kit Face Detection',
+        'Google APIs Terms of Service',
+        'Copyright (c) Google LLC\n\n'
+            'Use of ML Kit is subject to the Google APIs Terms of Service and the '
+            'Google ML Kit Terms of Service.\n\n'
+            'https://developers.google.com/ml-kit/terms'
+      ),
+      (
+        'Firebase',
+        'Apache-2.0',
+        'Copyright (c) Google LLC\n\n'
+            'Licensed under the Apache License, Version 2.0 (the "License"); '
+            'you may not use this file except in compliance with the License. '
+            'You may obtain a copy of the License at\n\n'
+            '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
+            'Unless required by applicable law or agreed to in writing, software '
+            'distributed under the License is distributed on an "AS IS" BASIS, '
+            'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'
+      ),
+      (
+        'Kotlin Coroutines',
+        'Apache-2.0',
+        'Copyright (c) JetBrains s.r.o. and Kotlin Programming Language contributors\n\n'
+            'Licensed under the Apache License, Version 2.0 (the "License"); '
+            'you may not use this file except in compliance with the License. '
+            'You may obtain a copy of the License at\n\n'
+            '    http://www.apache.org/licenses/LICENSE-2.0\n\n'
+            'Unless required by applicable law or agreed to in writing, software '
+            'distributed under the License is distributed on an "AS IS" BASIS, '
+            'WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.'
+      ),
     ];
 
     for (final (package, license, text) in entries) {
@@ -284,24 +298,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
   StreamSubscription<Map<String, OfflineModelState>>? _offlineStateSubscription;
   ModelLoadState _modelLoadState = ModelLoadState.unloaded;
   StreamSubscription<ModelLoadState>? _loadStateSubscription;
-  int _gpuMemoryMB = -1;
+  StreamSubscription<String?>? _backendSubscription;
+  String? _activeBackend;
+  double? _importProgress;
 
   @override
   void initState() {
     super.initState();
     _loadSettings();
     _initOfflineModelListener();
-    _queryGpuMemory();
     AnalyticsService.instance.settingsOpened();
   }
 
   void _initOfflineModelListener() {
     _offlineModelStates = LocalLLMService.instance.modelStates;
     _modelLoadState = LocalLLMService.instance.loadState;
+    _importProgress = LocalLLMService.instance.importProgress;
     _offlineStateSubscription =
         LocalLLMService.instance.stateStream.listen((states) {
       if (mounted) {
-        setState(() => _offlineModelStates = states);
+        setState(() {
+          _offlineModelStates = states;
+          _importProgress = LocalLLMService.instance.importProgress;
+        });
       }
     });
     _loadStateSubscription =
@@ -310,19 +329,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         setState(() => _modelLoadState = state);
       }
     });
-  }
-
-  Future<void> _queryGpuMemory() async {
-    final mb = await LocalLLMService.instance.getGpuMemoryMB();
-    if (mounted && mb > 0) {
-      setState(() => _gpuMemoryMB = mb);
-    }
+    _activeBackend = LocalLLMService.instance.activeBackend;
+    _backendSubscription =
+        LocalLLMService.instance.backendStream.listen((backend) {
+      if (mounted) setState(() => _activeBackend = backend);
+    });
   }
 
   @override
   void dispose() {
     _offlineStateSubscription?.cancel();
     _loadStateSubscription?.cancel();
+    _backendSubscription?.cancel();
     super.dispose();
   }
 
@@ -342,7 +360,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final maxToolCalls = await StorageService.instance.getMaxToolCalls();
     final maxTokens = await StorageService.instance.getMaxTokens();
     final customPrompt = await StorageService.instance.getSystemPrompt();
-    final selfImproveEnabled = await StorageService.instance.isSelfImproveEnabled();
+    final selfImproveEnabled =
+        await StorageService.instance.isSelfImproveEnabled();
     final hasMentioraKey = await StorageService.instance.hasMentioraApiKey();
 
     setState(() {
@@ -373,22 +392,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final result = await showDialog<String?>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cloud API Key'),
+        title: const Text('云端 API Key'),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            hintText: 'API key (leave empty to remove)',
+            hintText: 'API Key（留空则移除）',
           ),
           obscureText: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),
@@ -402,7 +421,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('API key removed')),
+            const SnackBar(content: Text('已移除 API Key')),
           );
         }
       } else {
@@ -412,7 +431,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('API key saved')),
+            const SnackBar(content: Text('API Key 已保存')),
           );
         }
       }
@@ -427,7 +446,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Cloud API Provider'),
+          title: const Text('云端 API 提供方'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -436,10 +455,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: provider,
                   decoration: const InputDecoration(labelText: 'Provider'),
                   items: const [
-                    DropdownMenuItem(value: 'anthropic', child: Text('Anthropic Claude')),
-                    DropdownMenuItem(value: 'openai_compatible', child: Text('OpenAI-compatible')),
+                    DropdownMenuItem(
+                        value: 'anthropic', child: Text('Anthropic Claude')),
+                    DropdownMenuItem(
+                        value: 'openai_compatible',
+                        child: Text('OpenAI-compatible')),
                   ],
-                  onChanged: (value) => setDialogState(() => provider = value ?? 'anthropic'),
+                  onChanged: (value) =>
+                      setDialogState(() => provider = value ?? 'anthropic'),
                 ),
                 if (provider == 'openai_compatible') ...[
                   TextField(
@@ -455,8 +478,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('保存')),
           ],
         ),
       ),
@@ -466,10 +493,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final model = modelController.text.trim();
     if (provider == 'openai_compatible') {
       final uri = Uri.tryParse(baseUrl);
-      if (uri == null || !uri.hasScheme || !{'http', 'https'}.contains(uri.scheme) || model.isEmpty) {
+      if (uri == null ||
+          !uri.hasScheme ||
+          !{'http', 'https'}.contains(uri.scheme) ||
+          model.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Enter a valid base URL and model ID')),
+            const SnackBar(
+                content: Text('Enter a valid base URL and model ID')),
           );
         }
         return;
@@ -496,7 +527,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final result = await showDialog<String?>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Mentiora Tracing Key'),
+        title: const Text('Mentiora 追踪 Key'),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
@@ -507,11 +538,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),
@@ -590,7 +621,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       backgroundColor: NavixTheme.background,
       appBar: AppBar(
         backgroundColor: NavixTheme.background,
-        title: const Text('Settings'),
+        title: const Text('设置'),
         leading: IconButton(
           icon: Text(
             NavixTheme.iconClose,
@@ -606,12 +637,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           // API Key Section
-          _SectionHeader(title: 'API Configuration'),
+          _SectionHeader(title: 'API 配置'),
           _SettingsTile(
-            title: 'Cloud API Key',
-            subtitle: _isLoading
-                ? 'Loading...'
-                : (_hasApiKey ? 'Configured' : 'Not configured'),
+            title: '云端 API Key',
+            subtitle: _isLoading ? '加载中…' : (_hasApiKey ? '已配置' : '未配置'),
             trailing: _isLoading
                 ? const SizedBox(
                     width: 20,
@@ -630,17 +659,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: _isLoading ? null : _setApiKey,
           ),
           _SettingsTile(
-            title: 'Cloud API Provider',
+            title: '云端 API 提供方',
             subtitle: _apiProvider == 'anthropic'
                 ? 'Anthropic Claude'
                 : 'OpenAI-compatible · ${_apiModel.isEmpty ? _apiBaseUrl : _apiModel}',
             onTap: _isLoading ? null : _configureCloudApi,
           ),
           _SettingsTile(
-            title: 'Mentiora Tracing Key',
-            subtitle: _isLoading
-                ? 'Loading...'
-                : (_hasMentioraKey ? 'Configured' : 'Optional'),
+            title: 'Mentiora 追踪 Key',
+            subtitle: _isLoading ? '加载中…' : (_hasMentioraKey ? '已配置' : '可选'),
             trailing: _isLoading
                 ? null
                 : (_hasMentioraKey
@@ -660,17 +687,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             selectedModel: _isLoading ? '' : _preferredModel,
             offlineModelStates: _offlineModelStates,
             loadedModelId: LocalLLMService.instance.loadedModelId,
+            activeBackend: _activeBackend,
+            importProgress: _importProgress,
             modelLoadState: _modelLoadState,
-            gpuMemoryMB: _gpuMemoryMB,
             onChanged: (model) async {
               await StorageService.instance.setPreferredModel(model);
               setState(() => _preferredModel = model);
-            },
-            onDownloadModel: (modelId) async {
-              await LocalLLMService.instance.downloadModel(modelId);
-            },
-            onCancelDownload: (modelId) async {
-              await LocalLLMService.instance.cancelDownload(modelId);
             },
             onUnloadModel: () async {
               await LocalLLMService.instance.unloadModel();
@@ -679,20 +701,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final confirm = await showDialog<bool>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text('Delete Model'),
+                  title: const Text('删除模型'),
                   content: Text(
                     'Delete ${ModelRegistry.getById(modelId)?.displayName ?? modelId}? '
-                    'You can re-download it later.',
+                    '之后可重新导入。',
                   ),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancel'),
+                      child: const Text('取消'),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context, true),
                       child: Text(
-                        'Delete',
+                        '删除',
                         style: TextStyle(color: NavixTheme.error),
                       ),
                     ),
@@ -708,6 +730,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
               }
             },
+            onImportModel: _importGguf,
           ),
 
           // System Prompt
@@ -730,7 +753,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Self Improve
           _SettingsTile(
             title: 'Self Improve',
-            subtitle: 'Show button to auto-improve system prompt from conversation',
+            subtitle:
+                'Show button to auto-improve system prompt from conversation',
             trailing: Switch(
               value: _selfImproveEnabled,
               onChanged: (value) async {
@@ -744,7 +768,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Tool Timeout
           _SettingsTile(
             title: 'Tool Timeout',
-            subtitle: '${_toolTimeout}s — max wait for native tools (OCR, etc.)',
+            subtitle:
+                '${_toolTimeout}s — max wait for native tools (OCR, etc.)',
             trailing: DropdownButton<int>(
               value: _toolTimeout,
               underline: const SizedBox(),
@@ -887,7 +912,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Export usage button
           _SettingsTile(
             title: 'Export Usage Data',
-            subtitle: 'Download usage history as CSV',
+            subtitle: '导出用量历史为 CSV',
             trailing: const Icon(Icons.download, size: 20),
             onTap: _exportUsageData,
           ),
@@ -943,8 +968,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _importGguf() async {
+    try {
+      final model = await LocalLLMService.instance.importGguf();
+      if (model == null) return;
+      setState(
+          () => _offlineModelStates = LocalLLMService.instance.modelStates);
+      await StorageService.instance.setPreferredModel(model.id);
+      if (mounted) setState(() => _preferredModel = model.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Imported ${model.displayName}')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('GGUF import failed: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _setDailyTokenLimit() async {
-    final result = await _showTokenLimitDialog('Daily Token Limit', _dailyTokenLimit);
+    final result =
+        await _showTokenLimitDialog('Daily Token Limit', _dailyTokenLimit);
     if (result != null) {
       await StorageService.instance.setDailyTokenLimit(result);
       setState(() => _dailyTokenLimit = result);
@@ -952,7 +1000,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setMonthlyTokenLimit() async {
-    final result = await _showTokenLimitDialog('Monthly Token Limit', _monthlyTokenLimit);
+    final result =
+        await _showTokenLimitDialog('Monthly Token Limit', _monthlyTokenLimit);
     if (result != null) {
       await StorageService.instance.setMonthlyTokenLimit(result);
       setState(() => _monthlyTokenLimit = result);
@@ -1006,16 +1055,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           ElevatedButton(
             onPressed: () {
-              final value = int.tryParse(controller.text.replaceAll(RegExp(r'[^0-9]'), ''));
+              final value = int.tryParse(
+                  controller.text.replaceAll(RegExp(r'[^0-9]'), ''));
               if (value != null && value > 0) {
                 Navigator.pop(context, value);
               }
             },
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),
@@ -1077,8 +1127,8 @@ class _SectionHeader extends StatelessWidget {
       child: Text(
         title,
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          color: NavixTheme.textSecondary,
-        ),
+              color: NavixTheme.textSecondary,
+            ),
       ),
     );
   }
@@ -1115,25 +1165,25 @@ class _ModelSelector extends StatelessWidget {
   final String selectedModel;
   final Map<String, OfflineModelState> offlineModelStates;
   final ValueChanged<String> onChanged;
-  final ValueChanged<String> onDownloadModel;
   final ValueChanged<String> onDeleteModel;
-  final ValueChanged<String> onCancelDownload;
   final String? loadedModelId;
   final ModelLoadState modelLoadState;
   final VoidCallback? onUnloadModel;
-  final int gpuMemoryMB;
+  final VoidCallback onImportModel;
+  final String? activeBackend;
+  final double? importProgress;
 
   const _ModelSelector({
     required this.selectedModel,
     required this.offlineModelStates,
     required this.onChanged,
-    required this.onDownloadModel,
     required this.onDeleteModel,
-    required this.onCancelDownload,
     this.loadedModelId,
     this.modelLoadState = ModelLoadState.unloaded,
     this.onUnloadModel,
-    this.gpuMemoryMB = -1,
+    required this.onImportModel,
+    this.activeBackend,
+    this.importProgress,
   });
 
   @override
@@ -1147,7 +1197,7 @@ class _ModelSelector extends StatelessWidget {
           children: [
             // Cloud Models section
             Text(
-              'Cloud Models (API Key Required)',
+              '云端模型（需要 API Key）',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: NavixTheme.textSecondary,
                   ),
@@ -1164,15 +1214,15 @@ class _ModelSelector extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Offline Models (On-Device)',
+                    '已导入 GGUF 模型（NPU → GPU → CPU）',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: NavixTheme.textSecondary,
                         ),
                   ),
                 ),
-                if (gpuMemoryMB > 0)
+                if (activeBackend != null)
                   Text(
-                    'GPU: ${(gpuMemoryMB / 1024).toStringAsFixed(1)} GB',
+                    '后端：$activeBackend',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: NavixTheme.textTertiary,
                         ),
@@ -1182,6 +1232,19 @@ class _ModelSelector extends StatelessWidget {
             const SizedBox(height: 8),
             ...ModelRegistry.offlineModels.map(
               (model) => _buildOfflineModelTile(context, model),
+            ),
+            const SizedBox(height: 8),
+            if (importProgress != null) ...[
+              LinearProgressIndicator(value: importProgress),
+              const SizedBox(height: 8),
+            ],
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: importProgress == null ? onImportModel : null,
+                icon: const Icon(Icons.file_open),
+                label: const Text('从设备导入 GGUF'),
+              ),
             ),
           ],
         ),
@@ -1237,20 +1300,12 @@ class _ModelSelector extends StatelessWidget {
 
   Widget _buildOfflineModelTile(BuildContext context, ModelInfo model) {
     final state = offlineModelStates[model.id];
-    final downloadState = state?.downloadState ?? ModelDownloadState.notDownloaded;
-    final isDownloaded = downloadState == ModelDownloadState.downloaded;
+    final availability = state?.availability ?? ModelAvailability.missing;
+    final isDownloaded = availability == ModelAvailability.ready;
     final isSelected = selectedModel == model.id;
-    final estimatedVramMB = (model.estimatedSizeBytes ?? 0) ~/ (1024 * 1024);
-    final tooLargeForGpu = gpuMemoryMB > 0 && estimatedVramMB > gpuMemoryMB;
 
     return InkWell(
-      onTap: () {
-        if (isDownloaded) {
-          onChanged(model.id);
-        } else {
-          _showDownloadFirstDialog(context, model);
-        }
-      },
+      onTap: isDownloaded ? () => onChanged(model.id) : onImportModel,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1284,12 +1339,6 @@ class _ModelSelector extends StatelessWidget {
                             ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        '~${model.estimatedSizeFormatted}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: NavixTheme.textTertiary,
-                            ),
-                      ),
                       if (model.isResearchOnly) ...[
                         const SizedBox(width: 8),
                         Container(
@@ -1300,7 +1349,7 @@ class _ModelSelector extends StatelessWidget {
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            'Research only',
+                            '仅研究',
                             style:
                                 Theme.of(context).textTheme.bodySmall?.copyWith(
                                       color: NavixTheme.warning,
@@ -1318,17 +1367,6 @@ class _ModelSelector extends StatelessWidget {
                           color: NavixTheme.textTertiary,
                         ),
                   ),
-                  if (tooLargeForGpu)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        'May exceed GPU memory (${estimatedVramMB} MB > ${gpuMemoryMB} MB)',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: NavixTheme.error,
-                              fontSize: 11,
-                            ),
-                      ),
-                    ),
                   const SizedBox(height: 4),
                   _buildOfflineModelActions(context, model, state),
                 ],
@@ -1345,17 +1383,16 @@ class _ModelSelector extends StatelessWidget {
     ModelInfo model,
     OfflineModelState? state,
   ) {
-    final downloadState =
-        state?.downloadState ?? ModelDownloadState.notDownloaded;
+    final availability = state?.availability ?? ModelAvailability.missing;
 
-    switch (downloadState) {
-      case ModelDownloadState.notDownloaded:
+    switch (availability) {
+      case ModelAvailability.missing:
         return SizedBox(
           height: 28,
           child: OutlinedButton.icon(
-            onPressed: () => onDownloadModel(model.id),
+            onPressed: onImportModel,
             icon: const Icon(Icons.download, size: 16),
-            label: const Text('Download'),
+            label: const Text('导入 GGUF'),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               textStyle: const TextStyle(fontSize: 12),
@@ -1364,51 +1401,10 @@ class _ModelSelector extends StatelessWidget {
           ),
         );
 
-      case ModelDownloadState.downloading:
-        final progress = state?.downloadProgress ?? 0.0;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                backgroundColor: NavixTheme.surfaceVariant,
-                valueColor:
-                    AlwaysStoppedAnimation<Color>(NavixTheme.primary),
-                minHeight: 6,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                Text(
-                  '${(progress * 100).toInt()}%',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: NavixTheme.textTertiary,
-                      ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: 24,
-                  child: TextButton(
-                    onPressed: () => onCancelDownload(model.id),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      textStyle: const TextStyle(fontSize: 11),
-                      foregroundColor: NavixTheme.error,
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
+      case ModelAvailability.checking:
+        return const Text('正在检查 GGUF…');
 
-      case ModelDownloadState.downloaded:
+      case ModelAvailability.ready:
         final isLoaded = loadedModelId == model.id;
         final isLoading = isLoaded && modelLoadState == ModelLoadState.loading;
         return Row(
@@ -1424,7 +1420,7 @@ class _ModelSelector extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'Loading...',
+                '加载中…',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: NavixTheme.primary,
                     ),
@@ -1487,13 +1483,13 @@ class _ModelSelector extends StatelessWidget {
                     textStyle: const TextStyle(fontSize: 12),
                     foregroundColor: NavixTheme.error,
                   ),
-                  child: const Text('Delete'),
+                  child: const Text('删除'),
                 ),
               ),
           ],
         );
 
-      case ModelDownloadState.error:
+      case ModelAvailability.error:
         return Row(
           children: [
             Text(
@@ -1506,7 +1502,7 @@ class _ModelSelector extends StatelessWidget {
             const SizedBox(width: 4),
             Flexible(
               child: Text(
-                state?.errorMessage ?? 'Download failed',
+                state?.errorMessage ?? 'GGUF unavailable',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: NavixTheme.error,
                     ),
@@ -1517,7 +1513,7 @@ class _ModelSelector extends StatelessWidget {
             SizedBox(
               height: 28,
               child: OutlinedButton(
-                onPressed: () => onDownloadModel(model.id),
+                onPressed: onImportModel,
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   textStyle: const TextStyle(fontSize: 12),
@@ -1529,32 +1525,6 @@ class _ModelSelector extends StatelessWidget {
           ],
         );
     }
-  }
-
-  void _showDownloadFirstDialog(BuildContext context, ModelInfo model) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Download Required'),
-        content: Text(
-          'Download ${model.displayName} (~${model.estimatedSizeFormatted}) '
-          'to use it offline?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              onDownloadModel(model.id);
-            },
-            child: const Text('Download'),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -1584,7 +1554,8 @@ class _TokenUsageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress = tokenLimit > 0 ? (usedTokens / tokenLimit).clamp(0.0, 1.0) : 0.0;
+    final progress =
+        tokenLimit > 0 ? (usedTokens / tokenLimit).clamp(0.0, 1.0) : 0.0;
     final isWarning = progress > 0.8;
     final isOver = progress >= 1.0;
 
@@ -1754,7 +1725,7 @@ class _SystemPromptEditorState extends State<_SystemPromptEditor> {
           ),
           TextButton(
             onPressed: _isDirty ? _save : null,
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),
@@ -1799,7 +1770,8 @@ class _SystemPromptEditorState extends State<_SystemPromptEditor> {
                         }
                         // Update char count
                         setState(() {
-                          _isCustom = _controller.text.trim() != defaultSystemPrompt;
+                          _isCustom =
+                              _controller.text.trim() != defaultSystemPrompt;
                         });
                       },
                     ),

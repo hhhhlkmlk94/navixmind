@@ -1,0 +1,3 @@
+[submodule "android/llama-native/llama.cpp"]
+	path = android/llama-native/llama.cpp
+	url = https://github.com/Helldez/llama.cpp.git

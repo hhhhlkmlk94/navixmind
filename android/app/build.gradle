@@ -36,7 +36,7 @@ if (flutterVersionName == null) {
 android {
     namespace "ai.navixmind"
     compileSdk 35
-    ndkVersion "25.1.8937393"
+    ndkVersion "29.0.14206865"
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -51,6 +51,18 @@ android {
         buildConfig true
     }
 
+    androidResources {
+        noCompress += "so"
+    }
+
+    // ggml dynamic backends are loaded from applicationInfo.nativeLibraryDir with dlopen,
+    // so the .so files must be extracted to disk rather than loaded directly from the APK.
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
     }
@@ -63,7 +75,7 @@ android {
         versionName flutterVersionName
 
         ndk {
-            abiFilters "armeabi-v7a", "arm64-v8a", "x86_64"
+            abiFilters "arm64-v8a"
         }
 
         // Chaquopy Python configuration
@@ -133,7 +145,7 @@ android {
             enableSplit = true
         }
         abi {
-            enableSplit = true  // CRITICAL - reduces download by ~40%
+            enableSplit = true
         }
     }
 }
@@ -156,8 +168,5 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
     // Required for lStar attribute compatibility
     implementation "androidx.core:core-ktx:1.12.0"
-    // HTTP client for model downloads from HuggingFace
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
-    // MLC LLM on-device inference engine (Phase 3)
-    implementation project(":mlc4j")
 }

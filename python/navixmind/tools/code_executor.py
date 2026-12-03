@@ -19,6 +19,7 @@ import os as _os
 import sys
 import traceback
 import threading
+import time as _time
 from contextlib import redirect_stdout, redirect_stderr
 from typing import Any, Dict, List, Optional, Tuple
 from functools import wraps
@@ -441,10 +442,23 @@ def execute_python(
     execution_complete = threading.Event()
     execution_error = [None]
     execution_result = [None]
+    cancelled = threading.Event()
+    deadline = _time.monotonic() + timeout
+
+    def check_deadline(frame, event, arg):
+        # Only trace sandbox bytecode, not package internals. Opcode events also
+        # interrupt one-line loops ("while True: pass") without new line events.
+        if frame.f_code.co_filename != '<sandbox>':
+            return None
+        frame.f_trace_opcodes = True
+        if cancelled.is_set() or _time.monotonic() >= deadline:
+            raise TimeoutError(f'Execution timed out after {timeout} seconds')
+        return check_deadline
 
     def run_code():
         nonlocal result
         try:
+            sys.settrace(check_deadline)
             with redirect_stdout(stdout_capture), redirect_stderr(stderr_capture):
                 # Try to get a return value from the last expression
                 try:
@@ -467,14 +481,17 @@ def execute_python(
         except Exception as e:
             execution_error[0] = e
         finally:
+            sys.settrace(None)
             execution_complete.set()
 
     # Start execution thread
-    exec_thread = threading.Thread(target=run_code, daemon=True)
+    exec_thread = threading.Thread(target=run_code, daemon=True, name='NavixSandboxWorker')
     exec_thread.start()
 
     # Wait with timeout
     if not execution_complete.wait(timeout=timeout):
+        cancelled.set()
+        exec_thread.join(timeout=1)
         return {
             'success': False,
             'output': stdout_capture.getvalue()[:MAX_OUTPUT_SIZE],

@@ -100,8 +100,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final modelInfo = ModelRegistry.getById(preferredModel);
     final isOfflineSelected = modelInfo != null && modelInfo.isOffline;
     final offlineReady = isOfflineSelected &&
-        LocalLLMService.instance.modelStates[preferredModel]?.downloadState ==
-            ModelDownloadState.downloaded;
+        LocalLLMService.instance.modelStates[preferredModel]?.availability ==
+            ModelAvailability.ready;
 
     setState(() {
       _hasApiKey = hasKey || hasCompatibleApi;
@@ -109,7 +109,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         _awaitingApiKey = true;
         _messages.add(ChatMessage(
           role: MessageRole.system,
-          content: 'Welcome to NavixMind! Configure a cloud API key in Settings or select an on-device model to get started.',
+          content: '欢迎使用 NavixMind！请在设置中配置云端 API，或选择本地模型后开始聊天。',
           timestamp: DateTime.now(),
         ));
       }
@@ -173,7 +173,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       setState(() {
         _messages.add(ChatMessage(
           role: MessageRole.system,
-          content: 'API key cannot be empty. Enter your provider key and try again.',
+          content:
+              'API key cannot be empty. Enter your provider key and try again.',
           timestamp: DateTime.now(),
         ));
       });
@@ -189,7 +190,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       _hasApiKey = true;
       _messages.add(ChatMessage(
         role: MessageRole.system,
-        content: 'API key saved! You can now start chatting with NavixMind.',
+        content: 'API Key 已保存，现在可以开始聊天。',
         timestamp: DateTime.now(),
       ));
     });
@@ -264,7 +265,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
         _messages.add(ChatMessage(
           role: MessageRole.system,
-          content: 'Received ${validFiles.length} file(s) from share. Add a prompt and send.',
+          content:
+              'Received ${validFiles.length} file(s) from share. Add a prompt and send.',
           timestamp: DateTime.now(),
         ));
       }
@@ -392,7 +394,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         role: MessageRole.user,
         content: text,
         timestamp: DateTime.now(),
-        attachments: _attachedFiles.isNotEmpty ? List.from(_attachedFiles) : null,
+        attachments:
+            _attachedFiles.isNotEmpty ? List.from(_attachedFiles) : null,
       ));
       _inputController.clear();
     });
@@ -434,7 +437,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
     setState(() {
       _isProcessing = true;
-      _statusMessage = isUsingOfflineModel ? 'Running on device...' : 'Thinking...';
+      _statusMessage =
+          isUsingOfflineModel ? 'Running on device...' : 'Thinking...';
     });
 
     final stopwatch = Stopwatch()..start();
@@ -450,7 +454,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       if (response.isSuccess && response.result != null) {
         final content = response.result!['content'] as String? ?? '';
         final hasError = response.result!['error'] == true;
-        final createdFiles = response.result!['created_files'] as List<dynamic>?;
+        final createdFiles =
+            response.result!['created_files'] as List<dynamic>?;
         setState(() {
           _messages.add(ChatMessage(
             role: hasError ? MessageRole.error : MessageRole.assistant,
@@ -563,7 +568,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           setState(() {
             _messages.add(ChatMessage(
               role: MessageRole.system,
-              content: 'System prompt improved and saved. It will be used for future queries.',
+              content:
+                  'System prompt improved and saved. It will be used for future queries.',
               timestamp: DateTime.now(),
             ));
           });
@@ -640,7 +646,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             _hasApiKey = true;
             _messages.add(ChatMessage(
               role: MessageRole.system,
-              content: 'API key saved! You can now start chatting with NavixMind.',
+              content: 'API Key 已保存，现在可以开始聊天。',
               timestamp: DateTime.now(),
             ));
           });
@@ -655,25 +661,28 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           _hasApiKey = true;
           _messages.add(ChatMessage(
             role: MessageRole.system,
-            content: 'Cloud API configured. You can now chat with NavixMind.',
+            content: '云端 API 已配置，现在可以开始聊天。',
             timestamp: DateTime.now(),
           ));
         });
         _scrollToBottom();
       } else {
         // Check if an offline model was selected and downloaded
-        final preferredModel = await StorageService.instance.getPreferredModel();
+        final preferredModel =
+            await StorageService.instance.getPreferredModel();
         final modelInfo = ModelRegistry.getById(preferredModel);
         final isOfflineSelected = modelInfo != null && modelInfo.isOffline;
         final offlineReady = isOfflineSelected &&
-            LocalLLMService.instance.modelStates[preferredModel]?.downloadState ==
-                ModelDownloadState.downloaded;
+            LocalLLMService
+                    .instance.modelStates[preferredModel]?.availability ==
+                ModelAvailability.ready;
         if (offlineReady) {
           setState(() {
             _awaitingApiKey = false;
             _messages.add(ChatMessage(
               role: MessageRole.system,
-              content: 'Offline model selected! You can now start chatting with NavixMind.',
+              content:
+                  'Offline model selected! You can now start chatting with NavixMind.',
               timestamp: DateTime.now(),
             ));
           });

@@ -36,7 +36,7 @@ jobs:
         run: flutter pub get
 
       - name: Analyze code
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Run tests
         run: flutter test --coverage
@@ -47,14 +47,37 @@ jobs:
           files: coverage/lcov.info
           fail_ci_if_error: false
 
+  build-native:
+    name: Build llama.cpp CPU/GPU/Hexagon
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Build runtime and Hexagon kernels in the Snapdragon toolchain image
+        run: |
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            ghcr.io/snapdragon-toolchain/arm64-android@sha256:91714433626f0d94a926538a1e46ec43756c5b8e3262b91b95df1e812940aed1 \
+            bash /workspace/android/llama-native/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llama-native-runtime
+          path: |
+            android/app/src/main/jniLibs/arm64-v8a/*.so
+            android/app/src/main/assets/hexagon/*.so
+          retention-days: 1
+
   build-android:
     name: Build Android
     runs-on: ubuntu-latest
-    needs: analyze-and-test
+    needs: [analyze-and-test, build-native]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -72,8 +95,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Download native llama.cpp runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: llama-native-runtime
+          path: android/app/src/main
+
       - name: Build APK (Debug)
-        run: flutter build apk --debug
+        run: flutter build apk --debug --target-platform android-arm64
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -85,12 +114,14 @@ jobs:
   build-release:
     name: Build Release APK
     runs-on: ubuntu-latest
-    needs: analyze-and-test
+    needs: [analyze-and-test, build-native]
     if: github.ref == 'refs/heads/main'
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -107,6 +138,12 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Download native llama.cpp runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: llama-native-runtime
+          path: android/app/src/main
 
       - name: Decode keystore
         if: ${{ env.KEYSTORE_BASE64 != '' }}

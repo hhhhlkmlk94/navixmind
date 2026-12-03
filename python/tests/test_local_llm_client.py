@@ -110,21 +110,12 @@ class TestLocalLLMClientMessageConversion:
         ]
 
         result = client._convert_messages(messages, "system")
-        # System + user + assistant (flattened to plain text, no tool_calls)
         assert len(result) == 3
         assert result[2]["role"] == "assistant"
-        assert "tool_calls" not in result[2]
-        # Should contain <tool_call> text with the tool call JSON
-        assert "<tool_call>" in result[2]["content"]
-        assert "python_execute" in result[2]["content"]
+        assert result[2]["tool_calls"][0]["id"] == "call_123"
+        assert result[2]["tool_calls"][0]["function"]["name"] == "python_execute"
+        assert json.loads(result[2]["tool_calls"][0]["function"]["arguments"]) == {"code": "print(2+2)"}
         assert "Let me calculate..." in result[2]["content"]
-        # Verify the embedded JSON is parseable
-        import re
-        tc_match = re.search(r'<tool_call>\s*(\{.*?\})\s*</tool_call>', result[2]["content"], re.DOTALL)
-        assert tc_match is not None
-        call_data = json.loads(tc_match.group(1))
-        assert call_data["name"] == "python_execute"
-        assert call_data["arguments"] == {"code": "print(2+2)"}
 
     def test_tool_result_messages(self):
         from navixmind.agent import LocalLLMClient
@@ -144,12 +135,8 @@ class TestLocalLLMClientMessageConversion:
         ]
 
         result = client._convert_messages(messages, "system")
-        # System + user message (flattened, not tool role)
         assert len(result) == 2
-        assert result[1]["role"] == "user"
-        assert "[Tool Result]" in result[1]["content"]
-        assert "call_123" in result[1]["content"]
-        assert "4" in result[1]["content"]
+        assert result[1] == {"role": "tool", "tool_call_id": "call_123", "content": "4"}
 
     def test_empty_messages(self):
         from navixmind.agent import LocalLLMClient
@@ -261,9 +248,9 @@ class TestLocalLLMClientCreateMessage:
                 )
             assert exc.value.status_code == 408
 
-    def test_max_tokens_capped_by_model_size(self):
-        """Max tokens should be capped by OFFLINE_MAX_TOKENS."""
-        from navixmind.agent import LocalLLMClient, OFFLINE_MAX_TOKENS
+    def test_max_tokens_uses_caller_limit_without_model_name_tables(self):
+        """GGUF models are user-selected, so response limits are generic."""
+        from navixmind.agent import LocalLLMClient
 
         client = LocalLLMClient("qwen2.5-coder-0.5b")
 
@@ -286,7 +273,7 @@ class TestLocalLLMClientCreateMessage:
             # Check the actual max_tokens passed in args
             call_args = mock_bridge.call_native.call_args
             args_dict = call_args[0][1]  # Second positional arg (args dict)
-            assert args_dict['max_tokens'] == OFFLINE_MAX_TOKENS['qwen2.5-coder-0.5b']
+            assert args_dict['max_tokens'] == 2048
 
 
 class TestSelectModelOffline:
@@ -499,15 +486,13 @@ class TestOfflineSystemPrompt:
     def test_prompt_includes_tool_call_format(self):
         from navixmind.agent import OFFLINE_SYSTEM_PROMPT
 
-        # Must show <tool_call> format so model knows how to call tools
-        assert "<tool_call>" in OFFLINE_SYSTEM_PROMPT
-        assert "</tool_call>" in OFFLINE_SYSTEM_PROMPT
+        assert "model's native chat-template format" in OFFLINE_SYSTEM_PROMPT or "model's native chat-template" in OFFLINE_SYSTEM_PROMPT
 
     def test_prompt_includes_one_shot_example(self):
         from navixmind.agent import OFFLINE_SYSTEM_PROMPT
 
         # One-shot example helps small models follow the format
-        assert "print(2+2)" in OFFLINE_SYSTEM_PROMPT
+        assert "python_execute" in OFFLINE_SYSTEM_PROMPT
 
     def test_prompt_instructs_tool_calling(self):
         from navixmind.agent import OFFLINE_SYSTEM_PROMPT
@@ -517,50 +502,9 @@ class TestOfflineSystemPrompt:
 
 
 class TestOfflineMaxTokens:
-    """Tests for max token capping per model size."""
-
-    def test_05b_max_tokens(self):
+    def test_user_imported_models_are_not_keyed_by_catalog_names(self):
         from navixmind.agent import OFFLINE_MAX_TOKENS
-
-        assert OFFLINE_MAX_TOKENS['qwen2.5-coder-0.5b'] == 512
-
-    def test_15b_max_tokens(self):
-        from navixmind.agent import OFFLINE_MAX_TOKENS
-
-        assert OFFLINE_MAX_TOKENS['qwen2.5-coder-1.5b'] == 1024
-
-    def test_3b_max_tokens(self):
-        from navixmind.agent import OFFLINE_MAX_TOKENS
-
-        assert OFFLINE_MAX_TOKENS['qwen2.5-coder-3b'] == 1024
-
-    def test_ministral_3b_max_tokens(self):
-        from navixmind.agent import OFFLINE_MAX_TOKENS
-
-        assert OFFLINE_MAX_TOKENS['ministral-3-3b'] == 2048
-
-    def test_qwen3_4b_max_tokens(self):
-        from navixmind.agent import OFFLINE_MAX_TOKENS
-
-        assert OFFLINE_MAX_TOKENS['qwen3-4b'] == 2048
-
-    def test_unknown_model_defaults_to_2048(self):
-        from navixmind.agent import OFFLINE_MAX_TOKENS
-
-        assert OFFLINE_MAX_TOKENS.get('unknown-model', 2048) == 2048
-
-    def test_all_known_offline_models_have_max_tokens(self):
-        from navixmind.agent import OFFLINE_MAX_TOKENS
-
-        expected_models = [
-            'qwen2.5-coder-0.5b',
-            'qwen2.5-coder-1.5b',
-            'qwen2.5-coder-3b',
-            'ministral-3-3b',
-            'qwen3-4b',
-        ]
-        for model_id in expected_models:
-            assert model_id in OFFLINE_MAX_TOKENS, f"{model_id} missing from OFFLINE_MAX_TOKENS"
+        assert OFFLINE_MAX_TOKENS.get('user-imported.gguf') is None
 
 
 class TestOfflineToolsSchema:
@@ -694,11 +638,7 @@ class TestLocalLLMClientConversionEdgeCases:
         assert len(result) == 3
         assistant_msg = result[2]
         assert assistant_msg["role"] == "assistant"
-        assert "tool_calls" not in assistant_msg
-        # Both tool calls should appear as <tool_call> blocks
-        assert assistant_msg["content"].count("<tool_call>") == 2
-        assert "python_execute" in assistant_msg["content"]
-        assert "read_file" in assistant_msg["content"]
+        assert [call["function"]["name"] for call in assistant_msg["tool_calls"]] == ["python_execute", "read_file"]
         # Text content should also be present
         assert "I'll do both." in assistant_msg["content"]
 
@@ -721,11 +661,8 @@ class TestLocalLLMClientConversionEdgeCases:
         ]
 
         result = client._convert_messages(messages, "system")
-        assert len(result) == 2  # system + user (not tool)
-        assert result[1]["role"] == "user"
-        assert "[Tool Result]" in result[1]["content"]
-        assert "call_abc" in result[1]["content"]
-        assert json_content in result[1]["content"]
+        assert len(result) == 2
+        assert result[1] == {"role": "tool", "tool_call_id": "call_abc", "content": json_content}
 
     def test_tool_result_with_empty_content(self):
         from navixmind.agent import LocalLLMClient
@@ -746,9 +683,7 @@ class TestLocalLLMClientConversionEdgeCases:
 
         result = client._convert_messages(messages, "system")
         assert len(result) == 2
-        assert result[1]["role"] == "user"
-        assert "[Tool Result]" in result[1]["content"]
-        assert "call_empty" in result[1]["content"]
+        assert result[1] == {"role": "tool", "tool_call_id": "call_empty", "content": ""}
 
     def test_tool_result_with_error(self):
         from navixmind.agent import LocalLLMClient
@@ -770,9 +705,9 @@ class TestLocalLLMClientConversionEdgeCases:
 
         result = client._convert_messages(messages, "system")
         assert len(result) == 2
-        assert result[1]["role"] == "user"
-        assert "[Tool Error]" in result[1]["content"]
-        assert "call_err" in result[1]["content"]
+        assert result[1]["role"] == "tool"
+        assert result[1]["tool_call_id"] == "call_err"
+        assert "Tool error" in result[1]["content"]
         assert "NameError" in result[1]["content"]
 
     def test_assistant_message_with_only_tool_use_no_text(self):
@@ -797,9 +732,8 @@ class TestLocalLLMClientConversionEdgeCases:
         result = client._convert_messages(messages, "system")
         assistant_msg = result[2]
         assert assistant_msg["role"] == "assistant"
-        assert "tool_calls" not in assistant_msg
-        assert "<tool_call>" in assistant_msg["content"]
-        assert "python_execute" in assistant_msg["content"]
+        assert assistant_msg["content"] is None
+        assert assistant_msg["tool_calls"][0]["function"]["name"] == "python_execute"
 
     def test_nested_tool_input_with_complex_json(self):
         from navixmind.agent import LocalLLMClient
@@ -829,15 +763,8 @@ class TestLocalLLMClientConversionEdgeCases:
 
         result = client._convert_messages(messages, "system")
         assistant_msg = result[2]
-        assert "tool_calls" not in assistant_msg
-        # Extract the JSON from inside <tool_call> tags
-        import re
-        tc_match = re.search(r'<tool_call>\s*(\{.*?\})\s*</tool_call>', assistant_msg["content"], re.DOTALL)
-        assert tc_match is not None
-        call_data = json.loads(tc_match.group(1))
-        assert call_data["name"] == "python_execute"
-        assert call_data["arguments"] == complex_input
-        assert call_data["arguments"]["metadata"]["config"]["items"][0]["key"] == "val"
+        assert json.loads(assistant_msg["tool_calls"][0]["function"]["arguments"]) == complex_input
+        assert json.loads(assistant_msg["tool_calls"][0]["function"]["arguments"])["metadata"]["config"]["items"][0]["key"] == "val"
 
     def test_full_tool_loop_conversation(self):
         """Test a full tool-call → tool-result → response cycle is flattened correctly."""
@@ -876,14 +803,8 @@ class TestLocalLLMClientConversionEdgeCases:
         assert result[1]["role"] == "user"
         assert result[1]["content"] == "What is 2+2?"
         assert result[2]["role"] == "assistant"
-        assert "<tool_call>" in result[2]["content"]
-        assert result[3]["role"] == "user"
-        assert "[Tool Result]" in result[3]["content"]
-        assert "4\n" in result[3]["content"]
-        # No message should have role "tool"
-        for msg in result:
-            assert msg["role"] != "tool"
-            assert "tool_calls" not in msg
+        assert result[2]["tool_calls"][0]["id"] == "call_001"
+        assert result[3] == {"role": "tool", "tool_call_id": "call_001", "content": "4\n"}
 
 
 class TestLocalLLMClientBridgeInteraction:

@@ -429,10 +429,9 @@ class OpenAICompatibleClient:
         raise last_error or APIError("Unknown API error", 0)
 
 
-# Max tokens per model size for offline inference.
-# Context windows are now 32K for all models.
-# Max output tokens are conservative to keep generation fast on mobile.
 OFFLINE_MAX_TOKENS = {
+    # Kept solely for legacy conversation records; newly imported GGUF files use
+    # a generic token budget because their model IDs are user-generated.
     'qwen2.5-coder-0.5b': 512,
     'qwen2.5-coder-1.5b': 1024,
     'qwen2.5-coder-3b': 1024,
@@ -440,14 +439,9 @@ OFFLINE_MAX_TOKENS = {
     'qwen3-4b': 2048,
 }
 
-# Compact system prompt for on-device models.
-# MLC engine's Hermes function calling injection does NOT work at runtime
-# (confirmed: 140 input tokens with use_function_calling=true, no tool defs
-# injected). We must include tool definitions and <tool_call> format directly.
-OFFLINE_SYSTEM_PROMPT = """You are NavixMind, an AI assistant on Android. To use a tool, respond ONLY with:
-<tool_call>
-{"name": "tool_name", "arguments": {"param": "value"}}
-</tool_call>
+# Compact system prompt for imported GGUF models. The server formats function
+# calls using the selected model's chat template.
+OFFLINE_SYSTEM_PROMPT = """You are NavixMind, an AI assistant running locally on Android. Use the supplied function tools when they are needed. Follow the model's native chat-template function-call format. Do not write tool-call markup or JSON in plain text.
 
 TOOLS:
 - python_execute(code, file_paths?) — Run Python. Available: math, numpy, pandas, matplotlib, json, re, datetime, statistics, csv, base64, hashlib. Use print() for output. FORBIDDEN: os, sys, subprocess, shutil, socket, pathlib. Do NOT use for FFmpeg — use ffmpeg_process instead.
@@ -483,12 +477,7 @@ RULES:
 - If a tool fails, try an alternative approach before giving up.
 - For simple math, python_execute is fine. For video/audio, use ffmpeg_process.
 
-Example:
-User: what is 2+2?
-Assistant:
-<tool_call>
-{"name": "python_execute", "arguments": {"code": "print(2+2)"}}
-</tool_call>"""
+"""
 
 
 def _extract_json_objects(text: str) -> List[str]:
@@ -597,10 +586,10 @@ class LocalLLMClient:
         retry_count: int = 1
     ) -> dict:
         """
-        Run inference via the native bridge (MLC LLM engine).
+        Run inference through the Android llama.cpp HTTP bridge.
 
-        Converts Claude-format tools to OpenAI format, calls the native bridge,
-        and returns the Claude-compatible response from Kotlin.
+        Converts agent messages and tools to OpenAI format and converts the
+        response back into the agent's Claude-compatible content blocks.
         """
         bridge = get_bridge()
 
@@ -612,9 +601,8 @@ class LocalLLMClient:
         if tools:
             openai_tools = self._convert_tools_to_openai(tools)
 
-        # Cap max_tokens by model size
-        model_max = OFFLINE_MAX_TOKENS.get(self.model_id, 2048)
-        max_tokens = min(max_tokens, model_max)
+        # Imported model IDs are user-generated, so apply a generic safe upper bound.
+        max_tokens = max(1, min(max_tokens, 2048))
 
         # Build args for native call
         args = {
@@ -664,9 +652,7 @@ class LocalLLMClient:
             sanitized_content.append(block)
         response['content'] = sanitized_content
 
-        # Parse <tool_call> tags from text content (Hermes function calling format).
-        # Small models may produce tool calls as text instead of structured format,
-        # and MLC engine may return them as text if its parser doesn't catch them.
+        # Some model templates emit Hermes calls as plain text.
         response = self._parse_tool_calls_from_text(response)
 
         return response
@@ -755,13 +741,7 @@ class LocalLLMClient:
         return response
 
     def _convert_messages(self, messages: List[Dict[str, Any]], system: str) -> List[Dict[str, Any]]:
-        """Convert Claude-format messages to OpenAI chat format.
-
-        MLC engine does NOT support 'tool' role or 'tool_calls' in assistant messages.
-        Instead we flatten:
-        - Assistant tool_use blocks → plain text showing the tool call as <tool_call> JSON
-        - User tool_result blocks → user message with "[Tool Result] ..." text
-        """
+        """Convert agent messages into the standard OpenAI tool-call message shape."""
         openai_msgs = []
 
         # System message first
@@ -775,32 +755,47 @@ class LocalLLMClient:
                 openai_msgs.append({"role": role, "content": content})
             elif isinstance(content, list):
                 if role == 'assistant':
-                    # Flatten tool_use blocks into plain text (MLC doesn't support tool_calls)
                     text_parts = []
+                    tool_calls = []
                     for block in content:
                         if block.get('type') == 'text':
                             text = block.get('text', '')
                             if text:
                                 text_parts.append(text)
                         elif block.get('type') == 'tool_use':
-                            call_json = json.dumps({
-                                "name": block.get('name', ''),
-                                "arguments": block.get('input', {})
+                            tool_calls.append({
+                                "id": block.get('id', ''),
+                                "type": "function",
+                                "function": {
+                                    "name": block.get('name', ''),
+                                    "arguments": json.dumps(block.get('input', {})),
+                                },
                             })
-                            text_parts.append(f"<tool_call>\n{call_json}\n</tool_call>")
                     combined = '\n'.join(text_parts)
-                    if combined:
-                        openai_msgs.append({"role": "assistant", "content": combined})
+                    if combined or tool_calls:
+                        assistant_msg = {"role": "assistant", "content": combined or None}
+                        if tool_calls:
+                            assistant_msg["tool_calls"] = tool_calls
+                        openai_msgs.append(assistant_msg)
                 elif role == 'user':
-                    # Flatten tool_result blocks into user messages
                     text_parts = []
                     for block in content:
                         if block.get('type') == 'tool_result':
-                            tool_id = block.get('tool_use_id', '')
                             result_content = block.get('content', '')
                             is_error = block.get('is_error', False)
-                            prefix = "[Tool Error]" if is_error else "[Tool Result]"
-                            text_parts.append(f"{prefix} (id={tool_id}): {result_content}")
+                            if isinstance(result_content, list):
+                                result_content = '\n'.join(
+                                    item.get('text', '') for item in result_content
+                                    if isinstance(item, dict)
+                                )
+                            result_text = str(result_content)
+                            if is_error:
+                                result_text = f"Tool error: {result_text}"
+                            openai_msgs.append({
+                                "role": "tool",
+                                "tool_call_id": block.get('tool_use_id', ''),
+                                "content": result_text,
+                            })
                         elif isinstance(block, str):
                             text_parts.append(block)
                         elif block.get('type') == 'text':
