@@ -15,6 +15,9 @@ class StorageService {
 
   // Keys
   static const _keyApiKey = 'claude_api_key';
+  static const _keyApiProvider = 'cloud_api_provider';
+  static const _keyApiBaseUrl = 'cloud_api_base_url';
+  static const _keyApiModel = 'cloud_api_model';
   static const _keyGoogleRefreshToken = 'google_refresh_token';
   static const _keyDailyLimit = 'daily_cost_limit';
   static const _keyMonthlyLimit = 'monthly_cost_limit';
@@ -31,7 +34,7 @@ class StorageService {
   static const _keyOfflineModelStates = 'offline_model_states';
   static const _keyMentioraApiKey = 'mentiora_api_key';
 
-  /// Store Claude API key securely
+  /// Store cloud API key securely
   Future<void> setApiKey(String key) async {
     await _storage.write(key: _keyApiKey, value: key);
   }
@@ -50,6 +53,22 @@ class StorageService {
   Future<void> deleteApiKey() async {
     await _storage.delete(key: _keyApiKey);
   }
+
+  Future<void> setCloudApiConfig(
+      {required String provider,
+      required String baseUrl,
+      required String model}) async {
+    await _storage.write(key: _keyApiProvider, value: provider);
+    await _storage.write(key: _keyApiBaseUrl, value: baseUrl);
+    await _storage.write(key: _keyApiModel, value: model);
+  }
+
+  Future<Map<String, String>> getCloudApiConfig() async => {
+        'provider': await _storage.read(key: _keyApiProvider) ?? 'anthropic',
+        'baseUrl': await _storage.read(key: _keyApiBaseUrl) ??
+            'https://api.openai.com/v1',
+        'model': await _storage.read(key: _keyApiModel) ?? '',
+      };
 
   /// Store Google refresh token (if needed for manual refresh)
   Future<void> setGoogleRefreshToken(String token) async {
@@ -208,7 +227,8 @@ class StorageService {
 
   /// Enable/disable self-improve button below assistant messages
   Future<void> setSelfImproveEnabled(bool enabled) async {
-    await _storage.write(key: _keySelfImproveEnabled, value: enabled.toString());
+    await _storage.write(
+        key: _keySelfImproveEnabled, value: enabled.toString());
   }
 
   /// Check if self-improve is enabled (default: false)

@@ -52,7 +52,8 @@ class PythonBridge {
   Stream<LogMessage> get logStream => _logController.stream;
 
   /// Stream of native tool requests from Python
-  Stream<NativeToolRequest> get nativeToolStream => _nativeToolController.stream;
+  Stream<NativeToolRequest> get nativeToolStream =>
+      _nativeToolController.stream;
 
   /// Initialize Python runtime
   Future<void> initialize(String logDir) async {
@@ -72,7 +73,8 @@ class PythonBridge {
     );
 
     try {
-      final result = await _methodChannel.invokeMethod<Map>('initializePython', {
+      final result =
+          await _methodChannel.invokeMethod<Map>('initializePython', {
         'logDir': logDir,
       });
 
@@ -131,7 +133,8 @@ class PythonBridge {
     for (var i = 0; i < 60; i++) {
       await Future.delayed(const Duration(milliseconds: 100));
       try {
-        final status = await _methodChannel.invokeMethod<String>('getPythonStatus');
+        final status =
+            await _methodChannel.invokeMethod<String>('getPythonStatus');
         if (status == 'ready') {
           _updateStatus(PythonStatus.ready);
           return;
@@ -167,10 +170,13 @@ class PythonBridge {
     // Check if this is an offline model (no cost limits, no API key needed)
     final modelInfo = ModelRegistry.getById(preferredModel);
     final isOfflineModel = modelInfo?.isOffline ?? false;
+    final cloudApiConfig = await StorageService.instance.getCloudApiConfig();
 
     // Check cost limits before processing (skip for offline models)
     CostLimitResult? limitResult;
-    if (checkCostLimits && !isOfflineModel) {
+    if (checkCostLimits &&
+        !isOfflineModel &&
+        cloudApiConfig['provider'] == 'anthropic') {
       limitResult = await CostManager.instance.checkAllLimits();
       if (!limitResult.canProceed) {
         throw CostLimitExceededError(limitResult.message);
@@ -206,11 +212,18 @@ class PythonBridge {
       'max_tokens': maxTokens,
       'output_dir': outputDir,
       if (googleToken != null) 'google_access_token': googleToken,
-      if (customSystemPrompt != null && !isOfflineModel) 'system_prompt': customSystemPrompt,
-      if (isOfflineModel && modelInfo != null) 'offline_model_info': {
-        'display_name': modelInfo.displayName,
-        'model_lib': modelInfo.mlcModelLib,
-      },
+      if (customSystemPrompt != null && !isOfflineModel)
+        'system_prompt': customSystemPrompt,
+      if (isOfflineModel && modelInfo != null)
+        'offline_model_info': {
+          'display_name': modelInfo.displayName,
+        },
+      if (!isOfflineModel)
+        'api_config': {
+          'provider': cloudApiConfig['provider'],
+          'base_url': cloudApiConfig['baseUrl'],
+          'model': cloudApiConfig['model'],
+        },
     };
 
     // Copy attached files from cache to persistent storage
@@ -238,7 +251,7 @@ class PythonBridge {
     return CostManager.instance.checkAllLimits();
   }
 
-  /// Set Claude API key in Python runtime.
+  /// Set cloud API key in Python runtime.
   ///
   /// Should be called when user enters API key.
   Future<void> setApiKey(String apiKey) async {
@@ -250,6 +263,15 @@ class PythonBridge {
     );
 
     await _callPython(request);
+  }
+
+  Future<void> setCloudApiConfig(Map<String, String> config) async {
+    if (_status != PythonStatus.ready) return;
+    await _callPython(JsonRpcRequest(method: 'set_api_config', params: {
+      'provider': config['provider'] ?? 'anthropic',
+      'base_url': config['baseUrl'] ?? '',
+      'model': config['model'] ?? '',
+    }));
   }
 
   /// Set Mentiora tracing API key in Python runtime.
@@ -299,7 +321,8 @@ class PythonBridge {
     }
 
     final apiKey = await StorageService.instance.getApiKey();
-    if (apiKey == null) {
+    final apiConfig = await StorageService.instance.getCloudApiConfig();
+    if (apiKey == null && apiConfig['provider'] != 'openai_compatible') {
       throw StateError('API key not configured');
     }
 
@@ -308,7 +331,12 @@ class PythonBridge {
       params: {
         'conversation': conversationMessages,
         'current_prompt': currentSystemPrompt,
-        'api_key': apiKey,
+        'api_key': apiKey ?? '',
+        'api_config': {
+          'provider': apiConfig['provider'],
+          'base_url': apiConfig['baseUrl'],
+          'model': apiConfig['model'],
+        },
       },
     );
 
@@ -409,7 +437,8 @@ class PythonBridge {
   Future<void> _handleAuthError(Map<String, dynamic> json) async {
     final requestId = json['id'] as String?;
     final params = json['params'] as Map<String, dynamic>?;
-    final errorMessage = params?['message'] as String? ?? 'Authentication error';
+    final errorMessage =
+        params?['message'] as String? ?? 'Authentication error';
 
     _logController.add(LogMessage(
       level: 'warning',

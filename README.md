@@ -60,7 +60,7 @@ The same architecture could work on iOS with slightly alternative approaches for
 ## Features
 
 - **Fully Offline AI** — run Qwen2.5-Coder models (0.5B/1.5B/3B) on-device via MLC LLM, no internet required
-- **Cloud AI** — or use Claude API (Opus 4.6/Sonnet 4.5/Haiku 4.5) for maximum capability
+- **Cloud AI** — use Claude or configure an OpenAI-compatible API endpoint and model
 - **Interactive HTML & Games** — create fullscreen mobile-optimized games, apps, and animations with touch controls
 - **Image Manipulation** — concat, overlay, resize, adjust, crop, grayscale, blur via image_compose
 - **Video/Audio Processing** — crop, resize, extract audio, convert formats, adjust volume (FFmpeg)
@@ -69,7 +69,7 @@ The same architecture could work on iOS with slightly alternative approaches for
 - **Google Services** — Calendar and Gmail integration (optional)
 - **Data Analysis** — pandas and matplotlib for data processing and visualization
 - **Self-Improvement** — the agent can analyze successful workflows and update its own system prompt to handle similar requests better next time (opt-in, updates prompt file only — not the app binary)
-- **Your Choice** — bring your own Claude API key, or use offline models with zero cloud dependency
+- **Your Choice** — configure a Claude/OpenAI-compatible API, or use offline models with zero cloud dependency
 
 ## On-Device LLM (Offline Mode)
 
@@ -129,7 +129,7 @@ The on-device model generates OpenAI-compatible responses which the Python agent
 ### Prerequisites
 
 - Android device (API 24+) — iOS support is possible in the future
-- **Cloud mode:** [Claude API key](https://console.anthropic.com/) from Anthropic
+- **Cloud mode:** Claude API key or credentials for an OpenAI-compatible endpoint
 - **Offline mode:** No API key or internet needed — download an on-device model from Settings
 
 ### Installation
@@ -169,7 +169,7 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 1. Launch NavixMind
 2. Accept Terms of Service and Privacy Policy
 3. Choose your AI mode:
-   - **Cloud mode:** Enter your Claude API key (get one at [console.anthropic.com](https://console.anthropic.com/))
+   - **Cloud mode:** Configure Claude or an OpenAI-compatible API in Settings
    - **Offline mode:** Go to Settings → On-Device Models, download a model
 4. Start chatting!
 
@@ -214,7 +214,7 @@ navixmind/
 |-------|------------|
 | UI | Flutter 3.x |
 | Python Runtime | Chaquopy |
-| Cloud AI | Claude API (Anthropic) |
+| Cloud AI | Claude (Anthropic) or OpenAI-compatible API |
 | On-Device AI | MLC LLM + Qwen2.5-Coder (q4f16_0) |
 | Video/Audio | FFmpeg Kit |
 | Database | Isar |

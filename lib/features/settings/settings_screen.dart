@@ -263,6 +263,9 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoading = true;
   bool _hasApiKey = false;
+  String _apiProvider = 'anthropic';
+  String _apiBaseUrl = 'https://api.openai.com/v1';
+  String _apiModel = '';
   bool _isGoogleConnected = false;
   int _todayTokens = 0;
   int _monthTokens = 0;
@@ -325,6 +328,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadSettings() async {
     final hasKey = await StorageService.instance.hasApiKey();
+    final apiConfig = await StorageService.instance.getCloudApiConfig();
     final isConnected = AuthService.instance.isSignedIn;
     final usageRepo = ApiUsageRepository(NavixDatabase.instance);
     final dailyTokens = await usageRepo.getTodayTokens();
@@ -344,6 +348,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _isLoading = false;
       _hasApiKey = hasKey;
+      _apiProvider = apiConfig['provider']!;
+      _apiBaseUrl = apiConfig['baseUrl']!;
+      _apiModel = apiConfig['model']!;
       _isGoogleConnected = isConnected;
       _todayTokens = dailyTokens['total'] ?? 0;
       _monthTokens = monthlyTokens['total'] ?? 0;
@@ -366,11 +373,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final result = await showDialog<String?>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Claude API Key'),
+        title: const Text('Cloud API Key'),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            hintText: 'sk-ant-... (leave empty to remove)',
+            hintText: 'API key (leave empty to remove)',
           ),
           obscureText: true,
         ),
@@ -409,6 +416,78 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
         }
       }
+    }
+  }
+
+  Future<void> _configureCloudApi() async {
+    final baseController = TextEditingController(text: _apiBaseUrl);
+    final modelController = TextEditingController(text: _apiModel);
+    var provider = _apiProvider;
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Cloud API Provider'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: provider,
+                  decoration: const InputDecoration(labelText: 'Provider'),
+                  items: const [
+                    DropdownMenuItem(value: 'anthropic', child: Text('Anthropic Claude')),
+                    DropdownMenuItem(value: 'openai_compatible', child: Text('OpenAI-compatible')),
+                  ],
+                  onChanged: (value) => setDialogState(() => provider = value ?? 'anthropic'),
+                ),
+                if (provider == 'openai_compatible') ...[
+                  TextField(
+                    controller: baseController,
+                    decoration: const InputDecoration(labelText: 'Base URL'),
+                  ),
+                  TextField(
+                    controller: modelController,
+                    decoration: const InputDecoration(labelText: 'Model ID'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (save != true) return;
+    final baseUrl = baseController.text.trim();
+    final model = modelController.text.trim();
+    if (provider == 'openai_compatible') {
+      final uri = Uri.tryParse(baseUrl);
+      if (uri == null || !uri.hasScheme || !{'http', 'https'}.contains(uri.scheme) || model.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Enter a valid base URL and model ID')),
+          );
+        }
+        return;
+      }
+    }
+    final config = {'provider': provider, 'baseUrl': baseUrl, 'model': model};
+    await StorageService.instance.setCloudApiConfig(
+      provider: provider,
+      baseUrl: baseUrl,
+      model: model,
+    );
+    await PythonBridge.instance.setCloudApiConfig(config);
+    if (mounted) {
+      setState(() {
+        _apiProvider = provider;
+        _apiBaseUrl = baseUrl;
+        _apiModel = model;
+      });
     }
   }
 
@@ -529,7 +608,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // API Key Section
           _SectionHeader(title: 'API Configuration'),
           _SettingsTile(
-            title: 'Claude API Key',
+            title: 'Cloud API Key',
             subtitle: _isLoading
                 ? 'Loading...'
                 : (_hasApiKey ? 'Configured' : 'Not configured'),
@@ -549,6 +628,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       )
                     : null),
             onTap: _isLoading ? null : _setApiKey,
+          ),
+          _SettingsTile(
+            title: 'Cloud API Provider',
+            subtitle: _apiProvider == 'anthropic'
+                ? 'Anthropic Claude'
+                : 'OpenAI-compatible · ${_apiModel.isEmpty ? _apiBaseUrl : _apiModel}',
+            onTap: _isLoading ? null : _configureCloudApi,
           ),
           _SettingsTile(
             title: 'Mentiora Tracing Key',

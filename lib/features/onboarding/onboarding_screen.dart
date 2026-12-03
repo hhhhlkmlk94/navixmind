@@ -57,14 +57,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _complete() async {
     final apiKey = _apiKeyController.text.trim();
-    if (apiKey.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your Claude API key')),
-      );
-      return;
+    if (apiKey.isNotEmpty) {
+      await StorageService.instance.setApiKey(apiKey);
     }
-
-    await StorageService.instance.setApiKey(apiKey);
     if (mounted) {
       Navigator.pushReplacementNamed(context, '/');
     }
@@ -227,8 +222,7 @@ class _ApiKeyPage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'NavixMind uses Claude AI to understand your requests. '
-            'Get your API key from console.anthropic.com',
+            'Configure a cloud API key in Settings, or choose an on-device model.',
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               color: NavixTheme.textSecondary,
             ),
@@ -238,8 +232,8 @@ class _ApiKeyPage extends StatelessWidget {
           TextField(
             controller: controller,
             decoration: const InputDecoration(
-              hintText: 'sk-ant-...',
-              labelText: 'Claude API Key',
+              hintText: 'API key',
+              labelText: 'Cloud API Key',
             ),
             obscureText: true,
           ),

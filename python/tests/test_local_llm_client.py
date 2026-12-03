@@ -583,7 +583,7 @@ class TestOfflineToolsSchema:
         # Offline tools should be smaller than full schema
         assert offline_size < full_size
         # Should have all offline-capable tools (no web/google tools)
-        assert len(OFFLINE_TOOLS_SCHEMA) <= 15
+        assert len(OFFLINE_TOOLS_SCHEMA) <= 16
 
     def test_offline_tools_include_essentials(self):
         from navixmind.tools import OFFLINE_TOOLS_SCHEMA

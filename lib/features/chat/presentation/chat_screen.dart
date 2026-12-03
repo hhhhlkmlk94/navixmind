@@ -90,6 +90,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   Future<void> _checkApiKey() async {
     final hasKey = await StorageService.instance.hasApiKey();
+    final cloudConfig = await StorageService.instance.getCloudApiConfig();
+    final hasCompatibleApi = cloudConfig['provider'] == 'openai_compatible' &&
+        (cloudConfig['baseUrl']?.isNotEmpty ?? false) &&
+        (cloudConfig['model']?.isNotEmpty ?? false);
 
     // Check if an offline model is selected and downloaded
     final preferredModel = await StorageService.instance.getPreferredModel();
@@ -100,12 +104,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             ModelDownloadState.downloaded;
 
     setState(() {
-      _hasApiKey = hasKey;
-      if (!hasKey && !offlineReady) {
+      _hasApiKey = hasKey || hasCompatibleApi;
+      if (!hasKey && !hasCompatibleApi && !offlineReady) {
         _awaitingApiKey = true;
         _messages.add(ChatMessage(
           role: MessageRole.system,
-          content: 'Welcome to NavixMind! Please enter your Claude API key to get started.\n\nYou can get one at console.anthropic.com\n\nAlternatively, select an offline model in Settings to run fully on-device.',
+          content: 'Welcome to NavixMind! Configure a cloud API key in Settings or select an on-device model to get started.',
           timestamp: DateTime.now(),
         ));
       }
@@ -164,12 +168,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final key = input.trim();
     _inputController.clear();
 
-    // Basic validation - Claude API keys start with "sk-"
-    if (!key.startsWith('sk-')) {
+    // API key formats vary across compatible providers.
+    if (key.isEmpty) {
       setState(() {
         _messages.add(ChatMessage(
           role: MessageRole.system,
-          content: 'That doesn\'t look like a valid Claude API key. It should start with "sk-". Please try again.',
+          content: 'API key cannot be empty. Enter your provider key and try again.',
           timestamp: DateTime.now(),
         ));
       });
@@ -624,6 +628,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     // Check if API key was saved or offline model selected while in Settings
     if (wasAwaitingApiKey && mounted) {
       final hasKey = await StorageService.instance.hasApiKey();
+      final cloudConfig = await StorageService.instance.getCloudApiConfig();
+      final hasCompatibleApi = cloudConfig['provider'] == 'openai_compatible' &&
+          (cloudConfig['baseUrl']?.isNotEmpty ?? false) &&
+          (cloudConfig['model']?.isNotEmpty ?? false);
       if (hasKey) {
         final apiKey = await StorageService.instance.getApiKey();
         if (apiKey != null) {
@@ -641,6 +649,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           // Send the API key to Python bridge
           await PythonBridge.instance.setApiKey(apiKey);
         }
+      } else if (hasCompatibleApi) {
+        setState(() {
+          _awaitingApiKey = false;
+          _hasApiKey = true;
+          _messages.add(ChatMessage(
+            role: MessageRole.system,
+            content: 'Cloud API configured. You can now chat with NavixMind.',
+            timestamp: DateTime.now(),
+          ));
+        });
+        _scrollToBottom();
       } else {
         // Check if an offline model was selected and downloaded
         final preferredModel = await StorageService.instance.getPreferredModel();

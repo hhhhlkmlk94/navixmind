@@ -14,6 +14,9 @@ class TestableStorageService {
 
   // Keys (same as actual StorageService)
   static const _keyApiKey = 'claude_api_key';
+  static const _keyApiProvider = 'cloud_api_provider';
+  static const _keyApiBaseUrl = 'cloud_api_base_url';
+  static const _keyApiModel = 'cloud_api_model';
   static const _keyGoogleRefreshToken = 'google_refresh_token';
   static const _keyDailyLimit = 'daily_cost_limit';
   static const _keyMonthlyLimit = 'monthly_cost_limit';
@@ -38,6 +41,22 @@ class TestableStorageService {
   Future<void> deleteApiKey() async {
     await _storage.delete(key: _keyApiKey);
   }
+
+  Future<void> setCloudApiConfig(
+      {required String provider,
+      required String baseUrl,
+      required String model}) async {
+    await _storage.write(key: _keyApiProvider, value: provider);
+    await _storage.write(key: _keyApiBaseUrl, value: baseUrl);
+    await _storage.write(key: _keyApiModel, value: model);
+  }
+
+  Future<Map<String, String>> getCloudApiConfig() async => {
+        'provider': await _storage.read(key: _keyApiProvider) ?? 'anthropic',
+        'baseUrl': await _storage.read(key: _keyApiBaseUrl) ??
+            'https://api.openai.com/v1',
+        'model': await _storage.read(key: _keyApiModel) ?? '',
+      };
 
   /// Store Google refresh token (if needed for manual refresh)
   Future<void> setGoogleRefreshToken(String token) async {
@@ -250,6 +269,52 @@ void main() {
             .thenAnswer((_) async {});
 
         await expectLater(storageService.deleteApiKey(), completes);
+      });
+    });
+  });
+
+  group('StorageService Cloud API config', () {
+    test('defaults to Anthropic and provides a default OpenAI base URL',
+        () async {
+      when(() => mockStorage.read(key: 'cloud_api_provider'))
+          .thenAnswer((_) async => null);
+      when(() => mockStorage.read(key: 'cloud_api_base_url'))
+          .thenAnswer((_) async => null);
+      when(() => mockStorage.read(key: 'cloud_api_model'))
+          .thenAnswer((_) async => null);
+
+      expect(await storageService.getCloudApiConfig(), {
+        'provider': 'anthropic',
+        'baseUrl': 'https://api.openai.com/v1',
+        'model': '',
+      });
+    });
+
+    test('persists provider, endpoint, and model selection', () async {
+      when(() => mockStorage.write(
+          key: 'cloud_api_provider',
+          value: 'openai_compatible')).thenAnswer((_) async {});
+      when(() => mockStorage.write(
+          key: 'cloud_api_base_url',
+          value: 'https://api.example/v1')).thenAnswer((_) async {});
+      when(() => mockStorage.write(key: 'cloud_api_model', value: 'model-id'))
+          .thenAnswer((_) async {});
+      when(() => mockStorage.read(key: 'cloud_api_provider'))
+          .thenAnswer((_) async => 'openai_compatible');
+      when(() => mockStorage.read(key: 'cloud_api_base_url'))
+          .thenAnswer((_) async => 'https://api.example/v1');
+      when(() => mockStorage.read(key: 'cloud_api_model'))
+          .thenAnswer((_) async => 'model-id');
+
+      await storageService.setCloudApiConfig(
+        provider: 'openai_compatible',
+        baseUrl: 'https://api.example/v1',
+        model: 'model-id',
+      );
+      expect(await storageService.getCloudApiConfig(), {
+        'provider': 'openai_compatible',
+        'baseUrl': 'https://api.example/v1',
+        'model': 'model-id',
       });
     });
   });
@@ -668,7 +733,8 @@ void main() {
         expect(result, isTrue);
       });
 
-      test('returns true when stored value is "FALSE" (case matters)', () async {
+      test('returns true when stored value is "FALSE" (case matters)',
+          () async {
         when(() => mockStorage.read(key: 'cost_limit_enabled'))
             .thenAnswer((_) async => 'FALSE');
 
@@ -889,8 +955,8 @@ void main() {
 
       // Both can be retrieved
       expect(await storageService.getApiKey(), equals('api-key'));
-      expect(
-          await storageService.getGoogleRefreshToken(), equals('refresh-token'));
+      expect(await storageService.getGoogleRefreshToken(),
+          equals('refresh-token'));
 
       // Delete API key only
       await storageService.deleteApiKey();
@@ -901,8 +967,8 @@ void main() {
 
       // API key is gone but refresh token remains
       expect(await storageService.getApiKey(), isNull);
-      expect(
-          await storageService.getGoogleRefreshToken(), equals('refresh-token'));
+      expect(await storageService.getGoogleRefreshToken(),
+          equals('refresh-token'));
     });
   });
 

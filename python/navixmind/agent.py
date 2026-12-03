@@ -68,6 +68,7 @@ COMPLEX_QUERY_PATTERNS = [
 
 # Global API key storage (set via Flutter)
 _api_key: Optional[str] = None
+_api_config = {"provider": "anthropic", "base_url": "https://api.anthropic.com/v1", "model": ""}
 
 # Global Google access token (set via Flutter or per-query context)
 _access_token: Optional[str] = None
@@ -85,6 +86,20 @@ def get_api_key() -> Optional[str]:
     return _api_key or os.environ.get('CLAUDE_API_KEY')
 
 
+def set_api_config(provider: str, base_url: str, model: str) -> None:
+    """Configure the cloud provider; OpenAI-compatible endpoints use chat/completions."""
+    _api_config.update({
+        "provider": "openai_compatible" if provider == "openai_compatible" else "anthropic",
+        "base_url": (base_url or "").strip().rstrip("/"),
+        "model": (model or "").strip(),
+    })
+
+
+def _chat_completions_url(base_url: str) -> str:
+    base = (base_url or "https://api.openai.com/v1").strip().rstrip("/")
+    return base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+
+
 def set_access_token(token: str) -> None:
     """Set the Google access token globally."""
     global _access_token
@@ -98,7 +113,7 @@ def set_mentiora_key(key: str) -> None:
 
 
 # System prompt
-SYSTEM_PROMPT = """You are NavixMind, an AI assistant running on an Android device. You are powered by Claude by Anthropic. You have access to
+SYSTEM_PROMPT = """You are NavixMind, an AI assistant running on an Android device. You have access to
 various tools through the NavixMind OS environment.
 
 AVAILABLE TOOLS:
@@ -335,6 +350,85 @@ class ClaudeClient:
         raise last_error or APIError("Unknown error", 0)
 
 
+class OpenAICompatibleClient:
+    """OpenAI chat-completions adapter returning the agent's Claude-shaped blocks."""
+
+    def __init__(self, api_key: str, base_url: str, model: str):
+        self.api_key = api_key
+        self.base_url = (base_url or "https://api.openai.com/v1").rstrip("/")
+        self.model = model
+
+    def create_message(self, messages, system=SYSTEM_PROMPT, tools=None, max_tokens=4096, retry_count=3):
+        url = _chat_completions_url(self.base_url)
+        openai_messages = [{"role": "system", "content": system}]
+        for message in messages:
+            role = message.get("role", "user")
+            content = message.get("content", "")
+            if isinstance(content, list):
+                text = []
+                tool_calls = []
+                tool_results = []
+                for block in content:
+                    if block.get("type") == "text":
+                        text.append(block.get("text", ""))
+                    elif block.get("type") == "tool_result":
+                        result = block.get("content", "")
+                        if isinstance(result, list):
+                            result = "\n".join(part.get("text", "") for part in result if isinstance(part, dict))
+                        tool_results.append({"role": "tool", "tool_call_id": block.get("tool_use_id", ""), "content": str(result)})
+                    elif block.get("type") == "tool_use":
+                        tool_calls.append({"id": block.get("id", ""), "type": "function", "function": {"name": block.get("name", ""), "arguments": json.dumps(block.get("input", {}))}})
+                content = "\n".join(text)
+                converted = {"role": role if role in ("assistant", "user", "system") else "user", "content": str(content)}
+                if tool_calls:
+                    converted["tool_calls"] = tool_calls
+                if text or tool_calls:
+                    openai_messages.append(converted)
+                openai_messages.extend(tool_results)
+            else:
+                openai_messages.append({"role": role if role in ("assistant", "user", "system") else "user", "content": str(content)})
+        payload = {"model": self.model, "messages": openai_messages, "max_tokens": max_tokens}
+        if tools:
+            payload["tools"] = [{"type": "function", "function": {"name": t["name"], "description": t.get("description", ""), "parameters": t.get("input_schema", {"type": "object", "properties": {}})}} for t in tools]
+        last_error = None
+        for attempt in range(retry_count):
+            try:
+                response = requests.post(url, headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}, json=payload, timeout=120)
+                if response.status_code == 200:
+                    data = response.json()
+                    choice = (data.get("choices") or [{}])[0]
+                    message = choice.get("message", {})
+                    content = []
+                    if message.get("content"):
+                        content.append({"type": "text", "text": message["content"]})
+                    for i, call in enumerate(message.get("tool_calls") or []):
+                        fn = call.get("function", {})
+                        try:
+                            args = json.loads(fn.get("arguments", "{}"))
+                        except (ValueError, TypeError):
+                            args = {}
+                        content.append({"type": "tool_use", "id": call.get("id", f"call_{i}"), "name": fn.get("name", ""), "input": args})
+                    usage = data.get("usage", {})
+                    finish_reason = choice.get("finish_reason")
+                    stop_reason = "tool_use" if any(b["type"] == "tool_use" for b in content) else ("max_tokens" if finish_reason == "length" else "end_turn")
+                    return {"content": content, "stop_reason": stop_reason, "usage": {"input_tokens": usage.get("prompt_tokens", 0), "output_tokens": usage.get("completion_tokens", 0)}}
+                try:
+                    error = response.json().get("error", {}).get("message", response.text[:500])
+                except (ValueError, AttributeError):
+                    error = response.text[:500] or f"HTTP {response.status_code}"
+                if response.status_code in (429, 500, 502, 503) and attempt < retry_count - 1:
+                    import time
+                    time.sleep(2 ** attempt)
+                    continue
+                raise APIError(str(error), response.status_code)
+            except requests.RequestException as e:
+                last_error = APIError(f"Network error: {e}", 0)
+                if attempt + 1 < retry_count:
+                    continue
+                raise last_error
+        raise last_error or APIError("Unknown API error", 0)
+
+
 # Max tokens per model size for offline inference.
 # Context windows are now 32K for all models.
 # Max output tokens are conservative to keep generation fast on mobile.
@@ -486,7 +580,7 @@ class LocalLLMClient:
     """Client for on-device LLM inference via native bridge.
 
     Same interface as ClaudeClient but calls bridge.call_native('llm_generate')
-    instead of the Claude API. The Kotlin layer handles MLC Engine and converts
+    instead of the Claude API. The Kotlin layer handles llama.cpp and converts
     the response to Claude-compatible format.
     """
 
@@ -799,6 +893,10 @@ def handle_request(request_json: str) -> str:
                 "result": {"success": True}
             })
 
+        elif method == 'set_api_config':
+            set_api_config(params.get('provider', 'anthropic'), params.get('base_url', ''), params.get('model', ''))
+            return json.dumps({"jsonrpc": "2.0", "id": request_id, "result": {"success": True}})
+
         elif method == 'set_access_token':
             set_access_token(params.get('access_token', ''))
             return json.dumps({
@@ -816,6 +914,13 @@ def handle_request(request_json: str) -> str:
             })
 
         elif method == 'self_improve':
+            request_api_config = params.get('api_config')
+            if isinstance(request_api_config, dict):
+                set_api_config(
+                    request_api_config.get('provider', 'anthropic'),
+                    request_api_config.get('base_url', ''),
+                    request_api_config.get('model', ''),
+                )
             result = self_improve(
                 conversation=params.get('conversation', []),
                 current_prompt=params.get('current_prompt', ''),
@@ -891,9 +996,10 @@ def process_query(
     preferred = context.get('preferred_model', '')
     is_offline_model = 'offline_model_info' in context if context else False
 
-    if not api_key and not is_offline_model:
+    api_config = context.get('api_config') or _api_config
+    if not api_key and not is_offline_model and api_config.get('provider') != 'openai_compatible':
         return {
-            "content": "API key not configured. Please enter your Claude API key to get started, or select an offline model.",
+            "content": "API key not configured. Configure your cloud API in Settings, or select a local model.",
             "error": True
         }
 
@@ -907,9 +1013,17 @@ def process_query(
 
     # Use custom system prompt from context, or fall back to default
     system_prompt = context.get('system_prompt', SYSTEM_PROMPT)
+    if api_config.get('provider') == 'openai_compatible':
+        system_prompt = system_prompt.replace(
+            'powered by Claude by Anthropic',
+            'powered by the configured cloud API',
+        )
 
     # Select appropriate model based on query and context
     selected_model, model_reason = _select_model(user_query, context)
+    if api_config.get('provider') == 'openai_compatible' and api_config.get('model'):
+        selected_model = api_config['model']
+        model_reason = f"Using configured OpenAI-compatible model: {selected_model}"
     bridge.log(model_reason, level="info")
 
     # Determine if this is an offline model
@@ -924,7 +1038,13 @@ def process_query(
         if system_prompt != SYSTEM_PROMPT:
             bridge.log("Using custom system prompt", level="info")
         # Create Claude client with selected model
-        client = ClaudeClient(api_key, model=selected_model)
+        if api_config.get('provider') == 'openai_compatible':
+            compatible_model = (api_config.get('model') or '').strip()
+            if not compatible_model:
+                return {"content": "Configure a model ID for the OpenAI-compatible API in Settings.", "error": True}
+            client = OpenAICompatibleClient(api_key, api_config.get('base_url', ''), compatible_model)
+        else:
+            client = ClaudeClient(api_key, model=selected_model)
 
     # Build initial messages from session context
     messages = session.get_context_for_llm(MAX_CONTEXT_TOKENS)
@@ -1480,33 +1600,33 @@ Now write an IMPROVED system prompt that:
 
 Output ONLY the improved system prompt text, nothing else. No preamble, no explanation."""
 
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-    }
-
-    body = {
-        "model": DEFAULT_MODEL,
-        "max_tokens": 16000,
-        "thinking": {
-            "type": "enabled",
-            "budget_tokens": 10000,
-        },
-        "temperature": 1,
-        "messages": [
-            {"role": "user", "content": meta_prompt},
-        ],
-    }
-
     try:
-        bridge.log("Calling Claude with extended thinking...", level="info")
-        response = requests.post(
-            "https://api.anthropic.com/v1/messages",
-            headers=headers,
-            json=body,
-            timeout=180,
-        )
+        config = _api_config
+        if config.get("provider") == "openai_compatible":
+            bridge.log("Calling configured cloud API...", level="info")
+            response = requests.post(
+                _chat_completions_url(config.get("base_url", "")),
+                headers={"Authorization": f"Bearer {api_key}", "content-type": "application/json"},
+                json={"model": config.get("model") or DEFAULT_MODEL, "max_tokens": 16000,
+                      "messages": [{"role": "system", "content": "You improve assistant system prompts."},
+                                   {"role": "user", "content": meta_prompt}]},
+                timeout=180,
+            )
+        else:
+            headers = {
+                "x-api-key": api_key,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            }
+            body = {
+                "model": DEFAULT_MODEL,
+                "max_tokens": 16000,
+                "thinking": {"type": "enabled", "budget_tokens": 10000},
+                "temperature": 1,
+                "messages": [{"role": "user", "content": meta_prompt}],
+            }
+            bridge.log("Calling Claude with extended thinking...", level="info")
+            response = requests.post("https://api.anthropic.com/v1/messages", headers=headers, json=body, timeout=180)
 
         if response.status_code != 200:
             error_body = response.json()
@@ -1520,20 +1640,19 @@ Output ONLY the improved system prompt text, nothing else. No preamble, no expla
         usage = result.get("usage", {})
         if usage:
             _record_usage(
-                model=DEFAULT_MODEL,
-                input_tokens=usage.get("input_tokens", 0),
-                output_tokens=usage.get("output_tokens", 0),
+                model=(config.get("model") or DEFAULT_MODEL) if config.get("provider") == "openai_compatible" else DEFAULT_MODEL,
+                input_tokens=usage.get("prompt_tokens", usage.get("input_tokens", 0)),
+                output_tokens=usage.get("completion_tokens", usage.get("output_tokens", 0)),
                 context={},
             )
 
         # Extract only text blocks (skip thinking blocks)
-        content_blocks = result.get("content", [])
-        text_parts = []
-        for block in content_blocks:
-            if block.get("type") == "text":
-                text_parts.append(block.get("text", ""))
-
-        improved_prompt = "\n".join(text_parts).strip()
+        if config.get("provider") == "openai_compatible":
+            improved_prompt = ((result.get("choices") or [{}])[0].get("message", {}).get("content") or "").strip()
+        else:
+            content_blocks = result.get("content", [])
+            text_parts = [block.get("text", "") for block in content_blocks if block.get("type") == "text"]
+            improved_prompt = "\n".join(text_parts).strip()
 
         if not improved_prompt:
             bridge.log("Self-improve returned empty response", level="warn")
