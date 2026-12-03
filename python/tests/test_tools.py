@@ -990,7 +990,7 @@ class TestListFilesSchema:
 class TestInputPathsResolution:
     """Tests for input_paths array resolution in file path handling."""
 
-    def test_input_paths_resolved_by_basename(self):
+    def test_input_paths_resolved_by_basename(self, tmp_path):
         """Test input_paths array items are resolved via basename lookup."""
         from navixmind.tools import execute_tool
         import navixmind.tools as tools_mod
@@ -1011,7 +1011,7 @@ class TestInputPathsResolution:
                     "output_path": "combined.jpg",
                     "operation": "concat_horizontal",
                 },
-                {"_file_map": file_map, "output_dir": "/tmp/out"}
+                {"_file_map": file_map, "output_dir": str(tmp_path)}
             )
             call_kwargs = mock_compose.call_args[1]
             assert call_kwargs["input_paths"] == [
@@ -1021,7 +1021,7 @@ class TestInputPathsResolution:
         finally:
             tools_mod._image_compose = original
 
-    def test_input_paths_resolved_by_full_path_basename(self):
+    def test_input_paths_resolved_by_full_path_basename(self, tmp_path):
         """Test full paths in input_paths are resolved via basename extraction."""
         from navixmind.tools import execute_tool
         import navixmind.tools as tools_mod
@@ -1042,7 +1042,7 @@ class TestInputPathsResolution:
                     "operation": "resize",
                     "params": {"width": 800},
                 },
-                {"_file_map": file_map, "output_dir": "/tmp/out"}
+                {"_file_map": file_map, "output_dir": str(tmp_path)}
             )
             call_kwargs = mock_compose.call_args[1]
             assert call_kwargs["input_paths"] == [
@@ -1051,7 +1051,7 @@ class TestInputPathsResolution:
         finally:
             tools_mod._image_compose = original
 
-    def test_input_paths_passthrough_when_not_in_map(self):
+    def test_input_paths_passthrough_when_not_in_map(self, tmp_path):
         """Test paths not in file_map are passed through unchanged."""
         from navixmind.tools import execute_tool
         import navixmind.tools as tools_mod
@@ -1067,7 +1067,7 @@ class TestInputPathsResolution:
                     "output_path": "result.jpg",
                     "operation": "grayscale",
                 },
-                {"_file_map": {}, "output_dir": "/tmp/out"}
+                {"_file_map": {}, "output_dir": str(tmp_path)}
             )
             call_kwargs = mock_compose.call_args[1]
             assert call_kwargs["input_paths"] == ["/real/path/photo.jpg"]

@@ -396,7 +396,9 @@ class TestSpanToEvent:
         assert event["type"] == "llm"
         assert event["model"] == "claude-sonnet-4-5-20241022"
         assert event["provider"] == "anthropic"
-        assert event["thread_id"] == "conv-42"
+        import uuid
+        assert uuid.UUID(event["thread_id"]).version == 7
+        assert event["thread_id"] == trace._thread_id
         assert event["tags"] == ["navixmind"]
         assert event["usage"]["prompt_tokens"] == 50
         assert event["usage"]["completion_tokens"] == 20
@@ -439,8 +441,8 @@ class TestSpanToEvent:
         assert event["error"]["message"] == "Rate limited"
         assert event["error"]["type"] == "AgentError"
 
-    def test_no_thread_id_when_empty(self):
-        """No thread_id field when conversation_id is None."""
+    def test_valid_thread_id_when_conversation_is_empty(self):
+        """Mentiora requires a UUID thread even without a conversation ID."""
         from navixmind.tracing import QueryTrace, TracingManager
         mgr = TracingManager()
         mgr.set_api_key("key")
@@ -458,7 +460,9 @@ class TestSpanToEvent:
             "start_time": "2024-01-01T00:00:00Z",
         }
         event = trace._span_to_event(span)
-        assert "thread_id" not in event
+        import uuid
+        assert uuid.UUID(event["thread_id"]).version == 7
+        assert event["thread_id"] == trace._thread_id
 
 
 class TestQueryTraceThreadSafety:

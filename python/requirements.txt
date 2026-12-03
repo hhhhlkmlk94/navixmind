@@ -16,6 +16,8 @@ yt-dlp>=2023.12.0
 
 # Data
 numpy>=1.24.0
+pandas>=2.0.0
+matplotlib>=3.6.0
 
 # Utilities
 python-dateutil>=2.8.0

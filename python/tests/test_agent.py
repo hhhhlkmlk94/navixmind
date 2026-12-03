@@ -801,17 +801,17 @@ class TestSelectModel:
         assert model == SONNET_MODEL
         assert "preference" in reason.lower()
 
-    def test_cost_overrides_user_preference(self):
-        """Test that cost threshold takes precedence over user preference."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
+    def test_user_preference_overrides_auto_budget_selection(self):
+        """Budget-based auto selection must not silently replace an explicit model."""
+        from navixmind.agent import _select_model, SONNET_MODEL
 
         # User prefers Sonnet but cost is at 90%
         model, reason = _select_model(
             "Complex task",
             {"preferred_model": "sonnet", "cost_percent_used": 90}
         )
-        assert model == FALLBACK_MODEL  # Cost wins
-        assert "budget" in reason.lower()
+        assert model == SONNET_MODEL
+        assert "preference" in reason.lower()
 
     # Simple query pattern tests
     def test_haiku_for_convert_query(self):
@@ -1251,8 +1251,23 @@ class TestCreatedFilesTracking:
         navixmind.agent._api_key = original
 
     @pytest.fixture
-    def mock_dependencies(self):
-        """Set up common mocks for process_query."""
+    def mock_dependencies(self, tmp_path, monkeypatch):
+        """Set up common mocks and existing output files for path validation."""
+        output = tmp_path / 'out'
+        output.mkdir()
+        for name in ('doc.pdf', 'segment_001.mp3', 'segment_002.mp3',
+                     'segment_003.mp3', 'chunk_001.mp4', 'chunk_002.mp4',
+                     'seg_001.mp3', 'seg_002.mp3'):
+            (output / name).write_bytes(b'test output')
+        import os
+        original_exists = os.path.exists
+
+        def fixture_exists(path):
+            if str(path).startswith('/out/'):
+                return original_exists(output / str(path)[5:])
+            return original_exists(path)
+
+        monkeypatch.setattr('navixmind.agent.os.path.exists', fixture_exists)
         with patch('navixmind.agent.get_bridge') as mock_bridge, \
              patch('navixmind.agent.get_session') as mock_session, \
              patch('navixmind.agent.ClaudeClient') as mock_client_class:
