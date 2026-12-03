@@ -75,12 +75,12 @@ cmake -S "$ANDROID_DIR/llama-native" -B "$BUILD" -G Ninja \
   -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_SUBPROCESS=OFF \
   -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF -DGGML_BACKEND_DL=ON \
   -DGGML_CPU_ALL_VARIANTS=ON \
-  -DGGML_VULKAN=ON -DGGML_OPENCL=ON -DGGML_OPENCL_EMBED_KERNELS=ON \
+  -DGGML_VULKAN=OFF -DGGML_OPENCL=ON -DGGML_OPENCL_EMBED_KERNELS=ON \
   -DGGML_HEXAGON=ON -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF \
   -DCMAKE_C_FLAGS=-D_GNU_SOURCE -DCMAKE_CXX_FLAGS=-D_GNU_SOURCE \
   -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384
 
-cmake --build "$BUILD" --target llama_srv_jni llama-server ggml-cpu-android_armv8.0_1 ggml-cpu-android_armv8.2_1 ggml-cpu-android_armv8.2_2 ggml-cpu-android_armv8.6_1 ggml-cpu-android_armv9.0_1 ggml-cpu-android_armv9.2_1 ggml-cpu-android_armv9.2_2 ggml-opencl ggml-vulkan ggml-hexagon htp-v73 htp-v75 htp-v79 htp-v81 --parallel "$(nproc)"
+cmake --build "$BUILD" --target llama_srv_jni llama-server ggml-cpu-android_armv8.0_1 ggml-cpu-android_armv8.2_1 ggml-cpu-android_armv8.2_2 ggml-cpu-android_armv8.6_1 ggml-cpu-android_armv9.0_1 ggml-cpu-android_armv9.2_1 ggml-cpu-android_armv9.2_2 ggml-opencl ggml-hexagon htp-v73 htp-v75 htp-v79 htp-v81 --parallel "$(nproc)"
 
 mkdir -p "$OUT" "$DSP"
 for file in "$BUILD/bin"/lib*.so; do
