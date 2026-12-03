@@ -15,19 +15,6 @@ import sys
 import pytest
 from unittest.mock import Mock, patch, MagicMock, mock_open
 
-# Mock the external modules that documents.py depends on before importing
-sys.modules['pypdf'] = Mock()
-sys.modules['reportlab'] = Mock()
-sys.modules['reportlab.lib'] = Mock()
-sys.modules['reportlab.lib.pagesizes'] = Mock()
-sys.modules['reportlab.lib.styles'] = Mock()
-sys.modules['reportlab.lib.units'] = Mock()
-sys.modules['reportlab.platypus'] = Mock()
-sys.modules['docx'] = Mock()
-sys.modules['pptx'] = Mock()
-sys.modules['pptx.util'] = Mock()
-sys.modules['openpyxl'] = Mock()
-
 # Import the module under test directly
 from navixmind.tools import documents
 from navixmind.bridge import ToolError

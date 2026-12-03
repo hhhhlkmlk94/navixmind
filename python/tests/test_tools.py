@@ -562,9 +562,7 @@ class TestDocumentTools:
 
         # Patch at the source modules since imports are inside the function
         with patch('reportlab.platypus.SimpleDocTemplate') as mock_doc, \
-             patch.dict('sys.modules', {
-                 'reportlab.lib.pagesizes': Mock(letter=(612, 792)),
-             }), \
+             patch('reportlab.lib.pagesizes.letter', (612, 792)), \
              patch('reportlab.lib.styles.getSampleStyleSheet', return_value=mock_styles), \
              patch('reportlab.lib.styles.ParagraphStyle'), \
              patch('reportlab.platypus.Paragraph'), \
