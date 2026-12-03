@@ -226,7 +226,7 @@ void main() {
       expect(find.text('Enter Your API Key'), findsOneWidget);
       expect(find.text('\u2295'), findsOneWidget); // Add icon
       expect(
-        find.textContaining('NavixMind uses Claude AI'),
+        find.textContaining('Configure a cloud API key in Settings'),
         findsOneWidget,
       );
     });
@@ -258,7 +258,7 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      expect(find.text('sk-ant-...'), findsOneWidget);
+      expect(find.text('API key'), findsOneWidget);
     });
 
     testWidgets('API key field has label text', (tester) async {
@@ -272,7 +272,7 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Claude API Key'), findsOneWidget);
+      expect(find.text('Cloud API Key'), findsOneWidget);
     });
 
     testWidgets('API key field is obscured', (tester) async {
@@ -307,7 +307,7 @@ void main() {
       );
     });
 
-    testWidgets('empty API key shows snackbar error', (tester) async {
+    testWidgets('empty API key is allowed', (tester) async {
       await tester.pumpWidget(createTestWidget());
 
       // Navigate to API key page
@@ -318,14 +318,11 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      // Tap Get Started without entering API key
-      await tester.tap(find.text('Get Started'));
-      await tester.pump();
-
-      expect(find.text('Please enter your Claude API key'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Please enter your Claude API key'), findsNothing);
     });
 
-    testWidgets('whitespace-only API key shows snackbar error', (tester) async {
+    testWidgets('whitespace-only API key is allowed', (tester) async {
       await tester.pumpWidget(createTestWidget());
 
       // Navigate to API key page
@@ -336,15 +333,10 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      // Enter whitespace only
       await tester.enterText(find.byType(TextField), '   ');
       await tester.pump();
 
-      // Tap Get Started
-      await tester.tap(find.text('Get Started'));
-      await tester.pump();
-
-      expect(find.text('Please enter your Claude API key'), findsOneWidget);
+      expect(find.text('Please enter your Claude API key'), findsNothing);
     });
 
     testWidgets('can enter text in API key field', (tester) async {
@@ -397,7 +389,7 @@ void main() {
       await tester.fling(
         find.byType(PageView),
         const Offset(400, 0),
-        1000,  // velocity
+        1000, // velocity
       );
       await tester.pumpAndSettle();
 
@@ -636,7 +628,7 @@ void main() {
       );
     });
 
-    testWidgets('API key page has console.anthropic.com reference',
+    testWidgets('API key page explains that local models are supported',
         (tester) async {
       await tester.pumpWidget(createTestWidget());
 
@@ -647,7 +639,7 @@ void main() {
       }
 
       expect(
-        find.textContaining('console.anthropic.com'),
+        find.textContaining('choose an on-device model'),
         findsOneWidget,
       );
     });

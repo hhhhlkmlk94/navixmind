@@ -3,6 +3,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ANDROID_DIR="$ROOT/android"
+# The Snapdragon toolchain container runs as root while the checkout is owned by
+# another uid, so git treats the worktree and submodule as unsafe without this.
+git config --global --add safe.directory "$ROOT" || true
 NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 HEXAGON_SDK_ROOT="${HEXAGON_SDK_ROOT:-${HEXAGON_SDK_ROOT_DOCKER:-}}"
 HEXAGON_TOOLS_ROOT="${HEXAGON_TOOLS_ROOT:-${HEXAGON_TOOLS_ROOT_DOCKER:-}}"
@@ -13,6 +16,7 @@ test -n "$HEXAGON_SDK_ROOT" && test -d "$HEXAGON_SDK_ROOT" || { echo 'HEXAGON_SD
 test -n "$HEXAGON_TOOLS_ROOT" && test -d "$HEXAGON_TOOLS_ROOT" || { echo 'HEXAGON_TOOLS_ROOT is required'; exit 2; }
 
 SRC="$ANDROID_DIR/llama-native/llama.cpp"
+git config --global --add safe.directory "$SRC" || true
 BUILD="$ANDROID_DIR/llama-native/build/arm64"
 OUT="$ANDROID_DIR/app/src/main/jniLibs/arm64-v8a"
 DSP="$ANDROID_DIR/app/src/main/assets/hexagon"
