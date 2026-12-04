@@ -141,6 +141,25 @@ class LogMessage {
   bool get hasProgress => progress != null;
 }
 
+/// A text delta emitted while a cloud or local model is generating a reply.
+class StreamDelta {
+  final String streamId;
+  final String text;
+  final String action;
+
+  const StreamDelta({
+    required this.streamId,
+    required this.text,
+    this.action = 'append',
+  });
+
+  factory StreamDelta.fromJson(Map<String, dynamic> json) => StreamDelta(
+        streamId: json['stream_id'] as String? ?? '',
+        text: json['text'] as String? ?? '',
+        action: json['action'] as String? ?? 'append',
+      );
+}
+
 /// Native tool request from Python
 class NativeToolRequest {
   final String id;

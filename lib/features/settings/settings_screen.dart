@@ -756,12 +756,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Model Selection
           _ModelSelector(
             selectedModel: _isLoading ? '' : _preferredModel,
+            cloudModelLabel: _apiModel.isEmpty
+                ? '使用设置中的 OpenAI 兼容 API'
+                : '$_apiModel · $_apiBaseUrl',
             offlineModelStates: _offlineModelStates,
             loadedModelId: LocalLLMService.instance.loadedModelId,
             activeBackend: _activeBackend,
             importProgress: _importProgress,
             modelLoadState: _modelLoadState,
             onChanged: (model) async {
+              if (model.isEmpty &&
+                  LocalLLMService.instance.loadedModelId != null) {
+                await LocalLLMService.instance.unloadModel();
+              }
               await StorageService.instance.setPreferredModel(model);
               setState(() => _preferredModel = model);
             },
@@ -1234,6 +1241,7 @@ class _SettingsTile extends StatelessWidget {
 
 class _ModelSelector extends StatelessWidget {
   final String selectedModel;
+  final String cloudModelLabel;
   final Map<String, OfflineModelState> offlineModelStates;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onDeleteModel;
@@ -1246,6 +1254,7 @@ class _ModelSelector extends StatelessWidget {
 
   const _ModelSelector({
     required this.selectedModel,
+    required this.cloudModelLabel,
     required this.offlineModelStates,
     required this.onChanged,
     required this.onDeleteModel,
@@ -1266,6 +1275,19 @@ class _ModelSelector extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Radio<String>(
+                value: '',
+                groupValue: selectedModel,
+                onChanged: (_) => onChanged(''),
+                activeColor: NavixTheme.primary,
+              ),
+              title: const Text('云端 API'),
+              subtitle: Text(cloudModelLabel),
+              onTap: () => onChanged(''),
+            ),
+            const Divider(height: 16),
             // Offline Models section
             Row(
               children: [

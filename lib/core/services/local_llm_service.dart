@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/model_registry.dart';
+import '../bridge/messages.dart';
 import 'storage_service.dart';
 
 enum ModelLoadState { unloaded, loading, loaded, generating, error }
@@ -16,6 +16,8 @@ enum ModelLoadState { unloaded, loading, loaded, generating, error }
 class LocalLLMService {
   static final LocalLLMService instance = LocalLLMService._();
   static const _native = MethodChannel('ai.navixmind/llama');
+  static const _streamEvents = EventChannel('ai.navixmind/llama_stream');
+  static const _picker = MethodChannel('ai.navixmind/gguf_picker');
 
   LocalLLMService._();
 
@@ -75,11 +77,14 @@ class LocalLLMService {
   ModelLoadState _loadState = ModelLoadState.unloaded;
   final _stateController =
       StreamController<Map<String, OfflineModelState>>.broadcast();
+  final _streamDeltaController = StreamController<StreamDelta>.broadcast();
+  StreamSubscription<dynamic>? _nativeStreamSubscription;
   final _loadStateController = StreamController<ModelLoadState>.broadcast();
   final _backendController = StreamController<String?>.broadcast();
 
   Stream<Map<String, OfflineModelState>> get stateStream =>
       _stateController.stream;
+  Stream<StreamDelta> get streamDeltaStream => _streamDeltaController.stream;
   Stream<ModelLoadState> get loadStateStream => _loadStateController.stream;
   Stream<String?> get backendStream => _backendController.stream;
   Map<String, OfflineModelState> get modelStates => Map.unmodifiable(_states);
@@ -89,12 +94,24 @@ class LocalLLMService {
   String? get activeBackend => _activeBackend;
   double? get importProgress => _importProgress;
 
+  void initializeStreaming() {
+    _nativeStreamSubscription ??= _streamEvents.receiveBroadcastStream().listen(
+      (event) {
+        if (event is Map) {
+          _streamDeltaController.add(StreamDelta.fromJson(
+            Map<String, dynamic>.from(event),
+          ));
+        }
+      },
+      onError: (Object error) => debugPrint('[LocalLLM] Stream event error: $error'),
+    );
+  }
+
   Future<Directory> getModelsDirectory() async {
     if (_modelsDirOverride != null) return _modelsDirOverride!;
-    // Large model files belong in the app-specific external files volume,
-    // rather than app_flutter's private data area. This remains scoped to the
-    // app (no broad storage permission required) and is usually backed by the
-    // device's user-visible storage quota.
+    // Model files are kept under one app-owned location. New SAF imports are
+    // streamed directly into this final path; only the legacy File-based
+    // helper may copy from another volume.
     final externalDir = await getExternalStorageDirectory();
     if (externalDir != null) {
       return Directory('${externalDir.path}/gguf_models');
@@ -107,6 +124,13 @@ class LocalLLMService {
       Directory('${(await getModelsDirectory()).path}/$modelId');
 
   Future<void> initialize() async {
+    await _cleanupPartialModelFiles(await getModelsDirectory());
+    if (_modelsDirOverride == null) {
+      final legacyDocuments = await getApplicationDocumentsDirectory();
+      await _cleanupPartialModelFiles(
+        Directory('${legacyDocuments.path}/gguf_models'),
+      );
+    }
     final persisted = await _getPersistedStates();
     if (persisted != null) {
       try {
@@ -140,30 +164,36 @@ class LocalLLMService {
     _emitState();
   }
 
-  Future<ModelInfo?> importGguf() async {
-    final picked = await FilePicker.platform.pickFiles(
-      // Android's document provider rejects some custom extension filters.
-      // Pick any file and validate its GGUF magic header below instead.
-      type: FileType.any,
-      allowMultiple: false,
-      withData: false,
-      withReadStream: true,
-    );
-    if (picked == null || picked.files.isEmpty) return null;
-    final selected = picked.files.single;
-    final path = selected.path;
-    if (path != null) return importGgufFile(File(path));
-    final stream = selected.readStream;
-    if (stream == null) {
-      throw const FileSystemException(
-        '无法读取所选文件，请将 GGUF 文件保存到设备后重试',
-      );
+  Future<void> _cleanupPartialModelFiles(Directory directory) async {
+    if (!await directory.exists()) return;
+    try {
+      await for (final entity in directory.list(followLinks: false)) {
+        if (entity is File && entity.path.endsWith('.partial')) {
+          try {
+            await entity.delete();
+          } catch (error) {
+            debugPrint('[LocalLLM] Could not clean partial model ${entity.path}: $error');
+          }
+        }
+      }
+    } catch (error) {
+      debugPrint('[LocalLLM] Could not scan partial model files: $error');
     }
-    return _importGgufStream(
-      fileName: selected.name,
-      stream: stream,
-      size: selected.size,
-    );
+  }
+
+  Future<ModelInfo?> importGguf() async {
+    final result = await _picker.invokeMapMethod<String, dynamic>('pickAndImport');
+    if (result == null) return null;
+    final path = result['path'] as String?;
+    final name = result['name'] as String? ?? 'model.gguf';
+    if (path == null) {
+      throw const FileSystemException('系统文件选择器未返回模型文件路径');
+    }
+    final file = File(path);
+    if (!await _isGguf(file)) {
+      throw const FormatException('所选文件不是有效的 GGUF 模型文件（文件头不匹配）');
+    }
+    return _registerImportedFile(file, name);
   }
 
   @visibleForTesting
@@ -172,40 +202,40 @@ class LocalLLMService {
       throw const FormatException(
           '所选文件不是有效的 GGUF 模型文件（文件头不匹配）');
     }
-    return _importGgufStream(
-      fileName: source.uri.pathSegments.last,
-      stream: source.openRead(),
-      size: await source.length(),
-    );
+    return _registerImportedFile(source, source.uri.pathSegments.last);
   }
 
-  Future<ModelInfo> _importGgufStream({
-    required String fileName,
-    required Stream<List<int>> stream,
-    required int size,
-  }) async {
+  Future<ModelInfo> _registerImportedFile(File source, String fileName) async {
+    final importedSize = await source.length();
+    final id = 'gguf-${DateTime.now().microsecondsSinceEpoch}';
+    final modelDirectory = await getModelsDirectory();
+    await modelDirectory.create(recursive: true);
+    final destination = File('${modelDirectory.path}/${source.uri.pathSegments.last}');
+    if (source.absolute.path != destination.absolute.path) {
+      try {
+        await source.rename(destination.path);
+      } on FileSystemException {
+        // If the picker URI lives on a different volume, copy once to the
+        // final path, then remove its cache copy to reclaim the duplicate.
+        await source.copy(destination.path);
+        try {
+          await source.delete();
+        } catch (error) {
+          debugPrint('[LocalLLM] Could not remove picker duplicate: $error');
+        }
+      }
+    }
+    return _registerModel(id, fileName, destination, importedSize);
+  }
+
+  Future<ModelInfo> _registerModel(
+    String id,
+    String fileName,
+    File destination,
+    int importedSize,
+  ) async {
     final directory = await getModelsDirectory();
     await directory.create(recursive: true);
-    final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final id = 'gguf-${DateTime.now().microsecondsSinceEpoch}';
-    final destination = File('${directory.path}/$id-$safeName');
-    final temporary = File('${destination.path}.partial');
-    try {
-      await _copyStreamWithProgress(stream, temporary, size);
-      if (!await _isGguf(temporary)) {
-        throw const FormatException(
-            '复制后的模型文件校验失败（GGUF 文件头不匹配）');
-      }
-      await temporary.rename(destination.path);
-    } catch (_) {
-      try {
-        if (await temporary.exists()) await temporary.delete();
-      } catch (cleanupError) {
-        debugPrint('[LocalLLM] Could not remove partial GGUF file: $cleanupError');
-      }
-      rethrow;
-    }
-    final importedSize = await destination.length();
     final model = ModelInfo(
       id: id,
       displayName: fileName,
@@ -243,35 +273,6 @@ class LocalLLMService {
           bytes[3] == 0x46;
     } finally {
       await input.close();
-    }
-  }
-
-  Future<void> _copyStreamWithProgress(
-    Stream<List<int>> stream,
-    File target,
-    int size,
-  ) async {
-    final expectedSize = size > 0 ? size : null;
-    var copied = 0;
-    _importProgress = 0;
-    _emitState();
-    RandomAccessFile? output;
-    try {
-      output = await target.open(mode: FileMode.write);
-      await for (final chunk in stream) {
-        await output.writeFrom(chunk);
-        copied += chunk.length;
-        _importProgress = expectedSize == null ? 0 : copied / expectedSize;
-        _emitState();
-      }
-      await output.flush();
-    } finally {
-      await output?.close();
-      _importProgress = null;
-      _emitState();
-    }
-    if (expectedSize != null && copied != expectedSize) {
-      throw const FileSystemException('GGUF 文件复制不完整');
     }
   }
 
@@ -365,7 +366,7 @@ class LocalLLMService {
   Future<int> getGpuMemoryMB() async => -1;
 
   Future<String> generate(String messagesJson,
-      {String? toolsJson, int maxTokens = 2048}) async {
+      {String? toolsJson, int maxTokens = 2048, String? streamId}) async {
     if (_loadedModelId == null || _loadState != ModelLoadState.loaded) {
       throw StateError('No GGUF model is loaded');
     }
@@ -377,6 +378,7 @@ class LocalLLMService {
               'messagesJson': messagesJson,
               'toolsJson': toolsJson,
               'maxTokens': maxTokens,
+              'streamId': streamId,
             });
       if (response == null) throw StateError('llama.cpp returned no response');
       _setLoadState(ModelLoadState.loaded);
@@ -424,7 +426,9 @@ class LocalLLMService {
   Future<String?> getPersistedStatesForTesting() => _getPersistedStates();
 
   void dispose() {
+    _nativeStreamSubscription?.cancel();
     _stateController.close();
+    _streamDeltaController.close();
     _loadStateController.close();
     _backendController.close();
   }

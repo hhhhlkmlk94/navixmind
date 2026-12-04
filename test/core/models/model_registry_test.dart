@@ -13,6 +13,11 @@ void main() {
     expect(ModelRegistry.offlineModels, isEmpty);
   });
 
+  test('cloud selection is represented by an empty preference', () {
+    expect(ModelRegistry.getById(''), isNull);
+    expect(ModelRegistry.getById('gateway/custom-model'), isNull);
+  });
+
   test('registers and removes an arbitrary imported GGUF model', () {
     final model = ModelInfo(
       id: 'imported-test-id',

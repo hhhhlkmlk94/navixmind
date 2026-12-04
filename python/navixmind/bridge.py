@@ -206,6 +206,14 @@ class NavixMindBridge:
             "params": params
         })
 
+    def stream_delta(self, stream_id: str, text: str, action: str = "append") -> None:
+        """Forward a generated text delta to Flutter without blocking the model loop."""
+        self._send({
+            "jsonrpc": "2.0",
+            "method": "stream_delta",
+            "params": {"stream_id": stream_id, "text": text, "action": action},
+        })
+
     def get_status(self) -> str:
         """Get current bridge status."""
         return self._status

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 
 import '../models/model_registry.dart';
 import '../services/auth_service.dart';
@@ -38,6 +39,7 @@ class PythonBridge {
   final _statusController = StreamController<PythonStatus>.broadcast();
   final _logController = StreamController<LogMessage>.broadcast();
   final _nativeToolController = StreamController<NativeToolRequest>.broadcast();
+  final _streamDeltaController = StreamController<StreamDelta>.broadcast();
 
   StreamSubscription? _eventSubscription;
   PythonStatus _status = PythonStatus.uninitialized;
@@ -54,6 +56,7 @@ class PythonBridge {
   /// Stream of native tool requests from Python
   Stream<NativeToolRequest> get nativeToolStream =>
       _nativeToolController.stream;
+  Stream<StreamDelta> get streamDeltaStream => _streamDeltaController.stream;
 
   /// Initialize Python runtime
   Future<void> initialize(String logDir) async {
@@ -104,6 +107,9 @@ class PythonBridge {
         _logController.add(LogMessage.fromJson(params));
       } else if (method == 'native_tool') {
         _nativeToolController.add(NativeToolRequest.fromJson(json));
+      } else if (method == 'stream_delta') {
+        final params = json['params'] as Map<String, dynamic>? ?? {};
+        _streamDeltaController.add(StreamDelta.fromJson(params));
       } else if (method == 'record_usage') {
         // Record API usage for cost tracking
         final params = json['params'] as Map<String, dynamic>;
@@ -163,7 +169,6 @@ class PythonBridge {
     if (_status != PythonStatus.ready) {
       throw StateError('Python is not ready. Status: $_status');
     }
-
     // Get user's preferred model, tool timeout, and agent limits
     final preferredModel = await CostManager.instance.getPreferredModel();
 
@@ -197,6 +202,7 @@ class PythonBridge {
 
     // Get custom system prompt if set
     final customSystemPrompt = await StorageService.instance.getSystemPrompt();
+    final streamId = const Uuid().v4();
 
     // Build context with cost information for dynamic model selection
     final enrichedContext = <String, dynamic>{
@@ -208,6 +214,7 @@ class PythonBridge {
       'max_iterations': maxIterations,
       'max_tool_calls': maxToolCalls,
       'max_tokens': maxTokens,
+      'stream_id': streamId,
       'output_dir': outputDir,
       if (googleToken != null) 'google_access_token': googleToken,
       if (customSystemPrompt != null && !isOfflineModel)
@@ -230,10 +237,21 @@ class PythonBridge {
       persistedPaths = await _persistAttachedFiles(filePaths);
     }
 
+    scheduleMicrotask(() {
+      if (!_streamDeltaController.isClosed) {
+        _streamDeltaController.add(StreamDelta(
+          streamId: streamId,
+          text: '',
+          action: 'start',
+        ));
+      }
+    });
+
     final request = JsonRpcRequest(
       method: 'process_query',
       params: {
         'user_query': query,
+        'stream_id': streamId,
         if (persistedPaths != null) 'files': persistedPaths,
         'context': enrichedContext,
       },
@@ -532,6 +550,7 @@ class PythonBridge {
     _statusController.close();
     _logController.close();
     _nativeToolController.close();
+    _streamDeltaController.close();
   }
 }
 

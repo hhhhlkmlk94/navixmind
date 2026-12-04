@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/bridge/bridge.dart';
+import '../../../core/bridge/messages.dart';
 import '../../../core/constants/defaults.dart';
 import '../../../core/services/analytics_service.dart';
 import '../../../core/services/auth_service.dart';
@@ -47,6 +48,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   bool _pendingMetricsCheck = false;
   List<String> _externalFiles = [];
   StreamSubscription<SharedFilesEvent>? _shareSubscription;
+  StreamSubscription<StreamDelta>? _streamSubscription;
+  StreamSubscription<StreamDelta>? _localStreamSubscription;
+  String? _activeStreamId;
+  int? _streamingMessageIndex;
 
   @override
   void initState() {
@@ -56,6 +61,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _loadSelfImproveSetting();
     _listenToPythonStatus();
     _listenToLogs();
+    _streamSubscription = PythonBridge.instance.streamDeltaStream.listen(
+      _handleStreamDelta,
+    );
+    _localStreamSubscription =
+        LocalLLMService.instance.streamDeltaStream.listen(_handleStreamDelta);
     _listenToConnectivity();
     _listenToAuth();
     _listenToSharedFiles();
@@ -344,6 +354,67 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     });
   }
 
+  void _handleStreamDelta(StreamDelta delta) {
+    if (!mounted) return;
+    if (delta.action == 'start') {
+      setState(() {
+        _activeStreamId = delta.streamId;
+        _streamingMessageIndex = _messages.length;
+        _messages.add(ChatMessage(
+          role: MessageRole.assistant,
+          content: '',
+          timestamp: DateTime.now(),
+        ));
+      });
+      _scrollToBottom();
+      return;
+    }
+    if (delta.streamId != _activeStreamId) return;
+    if (delta.action == 'tools') {
+      final index = _streamingMessageIndex;
+      if (index != null && index < _messages.length && _messages[index].content.isEmpty) {
+        setState(() {
+          _messages.removeAt(index);
+          _streamingMessageIndex = null;
+        });
+      }
+      return;
+    }
+    if (delta.action == 'error') {
+      final index = _streamingMessageIndex;
+      if (index != null && index < _messages.length && _messages[index].content.isEmpty) {
+        setState(() {
+          _messages.removeAt(index);
+          _streamingMessageIndex = null;
+        });
+      }
+      return;
+    }
+    if (delta.text.isEmpty) return;
+    var index = _streamingMessageIndex;
+    if (index == null || index >= _messages.length) {
+      setState(() {
+        index = _messages.length;
+        _streamingMessageIndex = index;
+        _messages.add(ChatMessage(
+          role: MessageRole.assistant,
+          content: '',
+          timestamp: DateTime.now(),
+        ));
+      });
+    }
+    final targetIndex = index!;
+    setState(() {
+      final old = _messages[targetIndex];
+      _messages[targetIndex] = ChatMessage(
+        role: old.role,
+        content: old.content + delta.text,
+        timestamp: old.timestamp,
+      );
+    });
+    _scrollToBottom();
+  }
+
   Future<void> _sendMessage() async {
     final text = _inputController.text.trim();
     if (text.isEmpty && _attachedFiles.isEmpty) return;
@@ -417,11 +488,23 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         final createdFiles =
             response.result!['created_files'] as List<dynamic>?;
         setState(() {
-          _messages.add(ChatMessage(
-            role: hasError ? MessageRole.error : MessageRole.assistant,
-            content: content,
-            timestamp: DateTime.now(),
-          ));
+          final streamIndex = _streamingMessageIndex;
+          if (!hasError && streamIndex != null && streamIndex < _messages.length) {
+            final streamed = _messages[streamIndex];
+            _messages[streamIndex] = ChatMessage(
+              role: MessageRole.assistant,
+              content: content.isNotEmpty ? content : streamed.content,
+              timestamp: streamed.timestamp,
+            );
+          } else {
+            _messages.add(ChatMessage(
+              role: hasError ? MessageRole.error : MessageRole.assistant,
+              content: content,
+              timestamp: DateTime.now(),
+            ));
+          }
+          _activeStreamId = null;
+          _streamingMessageIndex = null;
           // Add tappable file links for every created file
           if (createdFiles != null && !hasError) {
             for (final filePath in createdFiles) {
@@ -468,7 +551,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     } finally {
       if (mounted) {
         setState(() {
-          _isProcessing = false;
+      _isProcessing = false;
+      _activeStreamId = null;
+      _streamingMessageIndex = null;
           _statusMessage = null;
           _attachedFiles = [];
           _externalFiles = [];
@@ -715,6 +800,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _shareSubscription?.cancel();
+    _streamSubscription?.cancel();
+    _localStreamSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _inputController.dispose();
     _scrollController.dispose();

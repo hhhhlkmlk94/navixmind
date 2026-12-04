@@ -219,7 +219,150 @@ class OpenAICompatibleClient:
         self.base_url = (base_url or "https://api.openai.com/v1").rstrip("/")
         self.model = model
 
-    def create_message(self, messages, system=SYSTEM_PROMPT, tools=None, max_tokens=4096, retry_count=3):
+    def create_message_stream(
+        self,
+        messages,
+        stream_id: str,
+        system=SYSTEM_PROMPT,
+        tools=None,
+        max_tokens=4096,
+        retry_count=3,
+    ) -> dict:
+        """Consume OpenAI SSE, emitting visible text deltas as they arrive.
+
+        Tool calls are accumulated and returned only after `[DONE]`, so the
+        ReAct loop never attempts to execute incomplete function arguments.
+        """
+        if not self.model.strip():
+            raise APIError("Configure a model ID in Settings", 400)
+        openai_messages = [{"role": "system", "content": system}]
+        normalized = self.create_message_payload(messages, openai_messages)
+        payload = {"model": self.model, "messages": normalized, "max_tokens": max_tokens, "stream": True}
+        if tools:
+            payload["tools"] = [
+                {"type": "function", "function": {
+                    "name": t["name"],
+                    "description": t.get("description", ""),
+                    "parameters": t.get("input_schema", {"type": "object", "properties": {}}),
+                }} for t in tools
+            ]
+        headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        response = None
+        for attempt in range(retry_count):
+            try:
+                response = requests.post(
+                    _chat_completions_url(self.base_url), headers=headers,
+                    json=payload, timeout=120, stream=True,
+                )
+                if response.status_code == 200:
+                    break
+                detail = (getattr(response, "text", "") or "")[:500]
+                if response.status_code in (429, 500, 502, 503) and attempt + 1 < retry_count:
+                    response.close()
+                    time.sleep(2 ** attempt)
+                    continue
+                raise APIError(detail or f"HTTP {response.status_code}", response.status_code)
+            except requests.RequestException as error:
+                if attempt + 1 >= retry_count:
+                    raise APIError(f"Network error: {error}", 0)
+                time.sleep(2 ** attempt)
+        if response is None:
+            raise APIError("No response from configured endpoint", 0)
+
+        text_parts = []
+        tool_calls = {}
+        usage = {}
+        finish_reason = "stop"
+        try:
+            for raw_line in response.iter_lines(decode_unicode=True):
+                if not raw_line:
+                    continue
+                line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data)
+                except json.JSONDecodeError:
+                    continue
+                if chunk.get("usage"):
+                    usage = chunk["usage"]
+                choice = (chunk.get("choices") or [{}])[0]
+                delta = choice.get("delta") or {}
+                content = delta.get("content")
+                if isinstance(content, str) and content:
+                    text_parts.append(content)
+                    get_bridge().stream_delta(stream_id, content)
+                for tool_delta in delta.get("tool_calls") or []:
+                    index = tool_delta.get("index", 0)
+                    target = tool_calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
+                    if tool_delta.get("id"):
+                        target["id"] = tool_delta["id"]
+                    function = tool_delta.get("function") or {}
+                    target["name"] += function.get("name", "")
+                    target["arguments"] += function.get("arguments", "")
+                if choice.get("finish_reason"):
+                    finish_reason = choice["finish_reason"]
+        finally:
+            response.close()
+        get_bridge().stream_delta(stream_id, "", action="tools" if tool_calls else "flush")
+
+        blocks = []
+        if text_parts:
+            blocks.append({"type": "text", "text": "".join(text_parts)})
+        for index in sorted(tool_calls):
+            call = tool_calls[index]
+            try:
+                arguments = json.loads(call["arguments"] or "{}")
+            except json.JSONDecodeError:
+                arguments = {}
+            blocks.append({"type": "tool_use", "id": call["id"] or f"call_{index}",
+                           "name": call["name"], "input": arguments})
+        return {
+            "content": blocks,
+            "stop_reason": "tool_use" if tool_calls else ("max_tokens" if finish_reason == "length" else "end_turn"),
+            "usage": {"input_tokens": usage.get("prompt_tokens", 0),
+                      "output_tokens": usage.get("completion_tokens", 0)},
+        }
+
+    @staticmethod
+    def create_message_payload(messages, openai_messages):
+        """Normalize agent history into chat-completions message objects."""
+        for message in messages:
+            role = message.get("role", "user")
+            content = message.get("content", "")
+            if isinstance(content, list):
+                texts, calls, results = [], [], []
+                for block in content:
+                    if block.get("type") == "text":
+                        texts.append(block.get("text", ""))
+                    elif block.get("type") == "tool_use":
+                        calls.append({"id": block.get("id", ""), "type": "function",
+                                      "function": {"name": block.get("name", ""),
+                                                   "arguments": json.dumps(block.get("input", {}))}})
+                    elif block.get("type") == "tool_result":
+                        results.append({"role": "tool", "tool_call_id": block.get("tool_use_id", ""),
+                                        "content": str(block.get("content", ""))})
+                item = {"role": role, "content": "\n".join(texts)}
+                if calls:
+                    item["tool_calls"] = calls
+                if texts or calls:
+                    openai_messages.append(item)
+                openai_messages.extend(results)
+            else:
+                openai_messages.append({"role": role, "content": str(content)})
+        return openai_messages
+
+    def create_message(self, messages, system=SYSTEM_PROMPT, tools=None, max_tokens=4096, retry_count=3, stream_id=None):
+        stream_id = stream_id or getattr(self, "_stream_id", None)
+        if stream_id:
+            return self.create_message_stream(
+                messages, stream_id, system, tools, max_tokens, retry_count,
+            )
         if not self.model.strip():
             raise APIError("Configure a model ID in Settings", 400)
         url = _chat_completions_url(self.base_url)
@@ -440,7 +583,8 @@ class LocalLLMClient:
         system: str = OFFLINE_SYSTEM_PROMPT,
         tools: Optional[List[dict]] = None,
         max_tokens: int = 2048,
-        retry_count: int = 1
+        retry_count: int = 1,
+        stream_id: Optional[str] = None,
     ) -> dict:
         """
         Run inference through the Android llama.cpp HTTP bridge.
@@ -449,6 +593,7 @@ class LocalLLMClient:
         response back into the agent's normalized tool-use content blocks.
         """
         bridge = get_bridge()
+        stream_id = stream_id or getattr(self, "_stream_id", None)
 
         # Convert messages: ensure all content is string (OpenAI format)
         openai_messages = self._convert_messages(messages, system)
@@ -467,6 +612,8 @@ class LocalLLMClient:
             'max_tokens': max_tokens,
             'model_id': self.model_id,
         }
+        if stream_id:
+            args['stream_id'] = stream_id
         if openai_tools:
             args['tools_json'] = json.dumps(openai_tools)
 
@@ -477,6 +624,9 @@ class LocalLLMClient:
             raise APIError("Local model inference timed out after 300s", 408)
         except ToolError as e:
             raise APIError(f"Local inference error: {e}", 500)
+
+        if stream_id:
+            bridge.stream_delta(stream_id, "", action="tools")
 
         response_json = result.get('response', '{}')
 
@@ -842,6 +992,7 @@ def process_query(
 
     # Get API key (from global storage or environment)
     api_key = get_api_key()
+    stream_id = context.get('stream_id')
 
     # Check if offline model is selected (doesn't need API key)
     preferred = context.get('preferred_model', '')
@@ -883,6 +1034,8 @@ def process_query(
         if system_prompt != SYSTEM_PROMPT:
             bridge.log("Using custom system prompt", level="info")
         client = OpenAICompatibleClient(api_key or '', api_config.get('base_url', ''), selected_model)
+    if stream_id:
+        client._stream_id = str(stream_id)
 
     # Build initial messages from session context
     messages = session.get_context_for_llm(MAX_CONTEXT_TOKENS)
@@ -950,6 +1103,8 @@ def process_query(
         except APIError as e:
             llm_duration_ms = int((time.time() - llm_start) * 1000)
             bridge.log(f"API error: {e}", level="error")
+            if stream_id:
+                bridge.stream_delta(str(stream_id), "", action="error")
             query_trace.add_llm_span(
                 model=client.model,
                 messages=messages[-1:],
@@ -959,12 +1114,16 @@ def process_query(
             )
             error_msg = _get_user_friendly_error(e)
             session.add_message("assistant", error_msg)
+            if stream_id:
+                bridge.stream_delta(str(stream_id), "", action="finish")
             query_trace.finish(error=str(e))
             return {"content": error_msg, "error": True}
         except Exception as e:
             llm_duration_ms = int((time.time() - llm_start) * 1000)
             CrashLogger.log_error("process_query", e)
             bridge.log(f"Exception: {str(e)}", level="error")
+            if stream_id:
+                bridge.stream_delta(str(stream_id), "", action="error")
             query_trace.add_llm_span(
                 model=client.model,
                 messages=messages[-1:],
@@ -974,6 +1133,8 @@ def process_query(
             )
             error_msg = f"An unexpected error occurred: {e}"
             session.add_message("assistant", error_msg)
+            if stream_id:
+                bridge.stream_delta(str(stream_id), "", action="finish")
             query_trace.finish(error=str(e))
             return {
                 "content": error_msg,
@@ -1026,6 +1187,8 @@ def process_query(
             # assistant text — it confuses the model into thinking work is already done.
             session.add_message("assistant", final_response)
             bridge.log("Done!", progress=1.0)
+            if stream_id:
+                bridge.stream_delta(str(stream_id), "", action="finish")
             query_trace.finish(final_response=final_response)
             result = {"content": final_response}
             if created_files:
@@ -1177,6 +1340,8 @@ def process_query(
         partial = _extract_text_content(content_blocks)
         if partial:
             session.add_message("assistant", partial)
+            if stream_id:
+                bridge.stream_delta(str(stream_id), "", action="finish")
             query_trace.finish(final_response=partial)
             return {"content": partial}
         break
@@ -1185,6 +1350,8 @@ def process_query(
     summary = _summarize_progress(messages, tool_call_count)
     max_iter_msg = f"I've reached my step limit after {iteration} iterations and {tool_call_count} tool calls. {summary}"
     session.add_message("assistant", max_iter_msg)
+    if stream_id:
+        bridge.stream_delta(str(stream_id), "", action="finish")
     query_trace.finish(final_response=max_iter_msg)
     return {"content": max_iter_msg}
 

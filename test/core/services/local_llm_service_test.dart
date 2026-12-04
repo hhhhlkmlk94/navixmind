@@ -37,7 +37,7 @@ void main() {
       OSError('No space left on device', 28),
     );
     final message = LocalLLMService.describeGgufImportError(error);
-    expect(message, contains('存储空间不足'));
+    expect(message, contains('可用空间不足'));
     expect(message, contains('释放'));
   });
 
@@ -48,13 +48,13 @@ void main() {
     expect(ModelRegistry.offlineModels, isEmpty);
   });
 
-  test('imports and copies a GGUF into app storage', () async {
+  test('registers a validated GGUF already written to model storage', () async {
     final file = File('${temp.path}/source.gguf');
     await file.writeAsBytes([
       0x47, 0x47, 0x55, 0x46, ...List.filled(64, 1),
     ]);
     final model = await service.importGgufFile(file);
-    expect(model.filePath, isNot(file.path));
+    expect(model.filePath, file.path);
     expect(await File(model.filePath!).exists(), isTrue);
     expect(service.modelStates[model.id]?.availability, ModelAvailability.ready);
   });

@@ -96,6 +96,7 @@ void main() async {
 
   // Initialize local LLM service (scans disk for downloaded models)
   await LocalLLMService.instance.initialize();
+  LocalLLMService.instance.initializeStreaming();
 
   // Phase 3: Python init (runs async, doesn't block UI)
   PythonBridge.instance.initialize(logDir);

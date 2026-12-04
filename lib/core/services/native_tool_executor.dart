@@ -1496,6 +1496,7 @@ class NativeToolExecutor {
     }
 
     final llmService = LocalLLMService.instance;
+    final streamId = args['stream_id'] as String?;
 
     // Auto-load model if not loaded or if a different model is requested
     if (modelId != null && llmService.loadedModelId != modelId) {
@@ -1511,6 +1512,7 @@ class NativeToolExecutor {
         messagesJson,
         toolsJson: toolsJson,
         maxTokens: maxTokens,
+        streamId: streamId,
       );
       return {
         'success': true,
@@ -1524,6 +1526,7 @@ class NativeToolExecutor {
           messagesJson,
           toolsJson: toolsJson,
           maxTokens: maxTokens,
+          streamId: streamId,
         );
         return {
           'success': true,

@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,7 @@ class LlamaNativeBridge(
     companion object {
         private const val TAG = "NavixLlama"
         private const val CHANNEL = "ai.navixmind/llama"
+        private const val STREAM_CHANNEL = "ai.navixmind/llama_stream"
         private const val PORT = 18765
         private const val READY_URL = "http://localhost:$PORT/health"
         private const val CHAT_URL = "http://localhost:$PORT/v1/chat/completions"
@@ -55,6 +57,7 @@ class LlamaNativeBridge(
         .readTimeout(300, TimeUnit.SECONDS)
         .build()
     private val channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
+    @Volatile private var streamSink: EventChannel.EventSink? = null
     private var activePath: String? = null
     private var actualBackend: String? = null
     private val lifecycle = Mutex()
@@ -62,6 +65,16 @@ class LlamaNativeBridge(
 
     init {
         System.loadLibrary("llama_srv_jni")
+        EventChannel(engine.dartExecutor.binaryMessenger, STREAM_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    streamSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    streamSink = null
+                }
+            })
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "loadModel" -> {
@@ -85,7 +98,8 @@ class LlamaNativeBridge(
                             val messages = call.argument<String>("messagesJson") ?: "[]"
                             val tools = call.argument<String>("toolsJson")
                             val tokens = call.argument<Int>("maxTokens") ?: 2048
-                            generate(messages, tools, tokens)
+                            val streamId = call.argument<String>("streamId")
+                            generate(messages, tools, tokens, streamId)
                         }
                     }
                     Handler(Looper.getMainLooper()).post {
@@ -196,7 +210,12 @@ class LlamaNativeBridge(
         return false
     }
 
-    private suspend fun generate(messagesJson: String, toolsJson: String?, maxTokens: Int): String =
+    private suspend fun generate(
+        messagesJson: String,
+        toolsJson: String?,
+        maxTokens: Int,
+        streamId: String?,
+    ): String =
         withContext(Dispatchers.IO) {
             check(activePath != null && nativeIsRunning()) { "No GGUF model is loaded" }
             val messages = convertMessages(org.json.JSONArray(messagesJson))
@@ -204,7 +223,7 @@ class LlamaNativeBridge(
                 put("model", activePath)
                 put("messages", messages)
                 put("max_tokens", maxTokens)
-                put("stream", false)
+                put("stream", streamId != null)
                 if (!toolsJson.isNullOrBlank()) {
                     put("tools", toOpenAiTools(org.json.JSONArray(toolsJson)))
                 }
@@ -212,6 +231,9 @@ class LlamaNativeBridge(
             val request = Request.Builder().url(CHAT_URL)
                 .post(body.toString().toRequestBody(mediaType)).build()
             http.newCall(request).execute().use { response ->
+                if (streamId != null) {
+                    return@withContext readStreamingResponse(response, streamId)
+                }
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) error("llama.cpp returned HTTP ${response.code}: $text")
                 val completion = JSONObject(text)
@@ -242,6 +264,66 @@ class LlamaNativeBridge(
                     .toString()
             }
         }
+
+    private fun emitTextDelta(streamId: String, text: String) {
+        if (text.isEmpty()) return
+        Handler(Looper.getMainLooper()).post {
+            streamSink?.success(mapOf("stream_id" to streamId, "text" to text, "action" to "append"))
+        }
+    }
+
+    private fun readStreamingResponse(response: okhttp3.Response, streamId: String): String {
+        if (!response.isSuccessful) {
+            error("llama.cpp returned HTTP ${response.code}: ${response.body?.string().orEmpty()}")
+        }
+        val calls = sortedMapOf<Int, JSONObject>()
+        val text = StringBuilder()
+        var promptTokens = 0
+        var completionTokens = 0
+        val source = response.body?.source() ?: error("llama.cpp returned an empty stream")
+        while (!source.exhausted()) {
+            val line = source.readUtf8Line() ?: break
+            if (!line.startsWith("data:")) continue
+            val data = line.removePrefix("data:").trim()
+            if (data.isEmpty() || data == "[DONE]") continue
+            val chunk = runCatching { JSONObject(data) }.getOrNull() ?: continue
+            chunk.optJSONObject("usage")?.let { usage ->
+                promptTokens = usage.optInt("prompt_tokens", promptTokens)
+                completionTokens = usage.optInt("completion_tokens", completionTokens)
+            }
+            val choice = chunk.optJSONArray("choices")?.optJSONObject(0) ?: continue
+            val delta = choice.optJSONObject("delta") ?: continue
+            delta.optString("content").takeIf { it.isNotEmpty() }?.let { piece ->
+                text.append(piece)
+                emitTextDelta(streamId, piece)
+            }
+            delta.optJSONArray("tool_calls")?.let { deltas ->
+                for (i in 0 until deltas.length()) {
+                    val part = deltas.optJSONObject(i) ?: continue
+                    val index = part.optInt("index", i)
+                    val call = calls.getOrPut(index) { JSONObject()
+                        .put("id", "").put("name", "").put("arguments", "") }
+                    if (part.has("id")) call.put("id", part.optString("id"))
+                    val fn = part.optJSONObject("function") ?: continue
+                    if (fn.has("name")) call.put("name", call.optString("name") + fn.optString("name"))
+                    if (fn.has("arguments")) call.put("arguments", call.optString("arguments") + fn.optString("arguments"))
+                }
+            }
+        }
+        val blocks = org.json.JSONArray()
+        if (text.isNotEmpty()) blocks.put(JSONObject().put("type", "text").put("text", text.toString()))
+        calls.forEach { (index, call) ->
+            val input = runCatching { JSONObject(call.optString("arguments", "{}")) }
+                .getOrDefault(JSONObject())
+            blocks.put(JSONObject().put("type", "tool_use")
+                .put("id", call.optString("id").ifEmpty { "local-call-$index" })
+                .put("name", call.optString("name")).put("input", input))
+        }
+        return JSONObject().put("content", blocks)
+            .put("stop_reason", if (calls.isNotEmpty()) "tool_use" else "end_turn")
+            .put("usage", JSONObject().put("input_tokens", promptTokens).put("output_tokens", completionTokens))
+            .toString()
+    }
 
     private suspend fun stopServer() = withContext(Dispatchers.IO) {
         runCatching { nativeStop() }.onFailure { Log.w(TAG, "Native shutdown: ${it.message}") }

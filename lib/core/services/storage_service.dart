@@ -145,6 +145,12 @@ class StorageService {
     if (value == null || value.isEmpty) {
       return '';
     }
+    // Retire pre-OpenAI cloud aliases; cloud inference now uses the endpoint's
+    // configured model ID, and an empty preference explicitly means cloud.
+    if (const {'auto', 'opus', 'sonnet', 'haiku'}.contains(value)) {
+      await _storage.write(key: _keyPreferredModel, value: '');
+      return '';
+    }
     return value;
   }
 

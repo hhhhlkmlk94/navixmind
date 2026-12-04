@@ -53,6 +53,39 @@ def test_tool_results_are_sent_in_openai_tool_message_shape(monkeypatch):
     assert messages[2] == {"role": "tool", "tool_call_id": "call_1", "content": "1"}
 
 
+def test_streaming_client_emits_deltas_and_collects_tool_call(monkeypatch):
+    from navixmind.agent import set_api_config
+
+    class StreamResponse:
+        status_code = 200
+        closed = False
+
+        def iter_lines(self, decode_unicode=True):
+            yield 'data: {"choices":[{"delta":{"content":"hello "}}]}'
+            yield 'data: {"choices":[{"delta":{"content":"world"}}]}'
+            yield 'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-x","function":{"name":"python_execute","arguments":"{\\"code\\":\\"print(1)\\"}"}}]},"finish_reason":"tool_calls"}]} '
+            yield 'data: [DONE]'
+
+        def close(self):
+            self.closed = True
+
+    response = StreamResponse()
+    emitted = []
+    monkeypatch.setattr('navixmind.agent.requests.post', lambda *a, **kw: response)
+    monkeypatch.setattr('navixmind.agent.get_bridge', lambda: type('Bridge', (), {
+        'stream_delta': lambda self, stream_id, text, action='append': emitted.append((stream_id, text, action)),
+    })())
+    client = OpenAICompatibleClient('key', 'https://example.test/v1', 'model')
+    result = client.create_message(
+        [{'role': 'user', 'content': 'go'}], stream_id='stream-1', tools=[{'name': 'python_execute'}]
+    )
+    assert ''.join(text for stream_id, text, action in emitted if action == 'append') == 'hello world'
+    assert result['stop_reason'] == 'tool_use'
+    assert result['content'][-1]['name'] == 'python_execute'
+    assert result['content'][-1]['input'] == {'code': 'print(1)'}
+    assert response.closed
+
+
 def test_cloud_config_selects_explicit_model():
     from navixmind.agent import set_api_config, _api_config
 
