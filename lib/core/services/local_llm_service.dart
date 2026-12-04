@@ -123,48 +123,74 @@ class LocalLLMService {
 
   Future<ModelInfo?> importGguf() async {
     final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['gguf'],
+      // Android's document provider rejects some custom extension filters.
+      // Pick any file and validate its GGUF magic header below instead.
+      type: FileType.any,
       allowMultiple: false,
       withData: false,
+      withReadStream: true,
     );
-    final path = picked?.files.single.path;
-    return path == null ? null : importGgufFile(File(path));
+    if (picked == null || picked.files.isEmpty) return null;
+    final selected = picked.files.single;
+    final path = selected.path;
+    if (path != null) return importGgufFile(File(path));
+    final stream = selected.readStream;
+    if (stream == null) {
+      throw const FileSystemException(
+        '无法读取所选文件，请将 GGUF 文件保存到设备后重试',
+      );
+    }
+    return _importGgufStream(
+      fileName: selected.name,
+      stream: stream,
+      size: selected.size,
+    );
   }
 
   @visibleForTesting
   Future<ModelInfo> importGgufFile(File source) async {
     if (!await _isGguf(source)) {
       throw const FormatException(
-          'Selected file does not have a valid GGUF header');
+          '所选文件不是有效的 GGUF 模型文件（文件头不匹配）');
     }
+    return _importGgufStream(
+      fileName: source.uri.pathSegments.last,
+      stream: source.openRead(),
+      size: await source.length(),
+    );
+  }
+
+  Future<ModelInfo> _importGgufStream({
+    required String fileName,
+    required Stream<List<int>> stream,
+    required int size,
+  }) async {
     final directory = await getModelsDirectory();
     await directory.create(recursive: true);
-    final fileName = source.uri.pathSegments.last;
     final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     final id = 'gguf-${DateTime.now().microsecondsSinceEpoch}';
     final destination = File('${directory.path}/$id-$safeName');
     final temporary = File('${destination.path}.partial');
     try {
-      await _copyFileWithProgress(source, temporary);
+      await _copyStreamWithProgress(stream, temporary, size);
       if (!await _isGguf(temporary)) {
         throw const FormatException(
-            'Copied model failed GGUF header validation');
+            '复制后的模型文件校验失败（GGUF 文件头不匹配）');
       }
       await temporary.rename(destination.path);
     } catch (_) {
       if (await temporary.exists()) await temporary.delete();
       rethrow;
     }
-    final size = await destination.length();
+    final importedSize = await destination.length();
     final model = ModelInfo(
       id: id,
       displayName: fileName,
       description:
-          'GGUF · ${(size / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB',
+          'GGUF · ${(importedSize / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB',
       provider: ModelProvider.offline,
       filePath: destination.path,
-      estimatedSizeBytes: size,
+      estimatedSizeBytes: importedSize,
     );
     ModelRegistry.registerImported(model);
     _modelIndex[id] = {
@@ -175,7 +201,7 @@ class LocalLLMService {
     _states[id] = OfflineModelState(
       modelId: id,
       availability: ModelAvailability.ready,
-      diskUsageBytes: size,
+      diskUsageBytes: importedSize,
     );
     await _persistState();
     _emitState();
@@ -197,32 +223,33 @@ class LocalLLMService {
     }
   }
 
-  Future<void> _copyFileWithProgress(File source, File target) async {
+  Future<void> _copyStreamWithProgress(
+    Stream<List<int>> stream,
+    File target,
+    int size,
+  ) async {
+    final expectedSize = size > 0 ? size : null;
     var copied = 0;
-    final size = await source.length();
     _importProgress = 0;
     _emitState();
-    RandomAccessFile? input;
     RandomAccessFile? output;
     try {
-      input = await source.open();
       output = await target.open(mode: FileMode.write);
-      while (true) {
-        final chunk = await input.read(1024 * 1024);
-        if (chunk.isEmpty) break;
+      await for (final chunk in stream) {
         await output.writeFrom(chunk);
         copied += chunk.length;
-        _importProgress = size == 0 ? 0 : copied / size;
+        _importProgress = expectedSize == null ? 0 : copied / expectedSize;
         _emitState();
       }
       await output.flush();
     } finally {
-      await input?.close();
       await output?.close();
       _importProgress = null;
       _emitState();
     }
-    if (copied != size) throw const FileSystemException('Incomplete GGUF copy');
+    if (expectedSize != null && copied != expectedSize) {
+      throw const FileSystemException('GGUF 文件复制不完整');
+    }
   }
 
   Future<bool> isModelDownloaded(String id) async {
