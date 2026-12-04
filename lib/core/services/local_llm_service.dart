@@ -23,9 +23,12 @@ class LocalLLMService {
 
   @visibleForTesting
   static String describeGgufImportError(Object error) {
-    if (error is FileSystemException &&
+    final isNoSpacePlatformError =
+        error is PlatformException && error.code == 'NO_SPACE';
+    final isNoSpaceFileError = error is FileSystemException &&
         (error.osError?.errorCode == 28 ||
-            (error.message ?? '').toLowerCase().contains('no space left'))) {
+            (error.message ?? '').toLowerCase().contains('no space left'));
+    if (isNoSpacePlatformError || isNoSpaceFileError) {
       return '模型保存位置的可用空间不足，无法复制完整模型。此空间可能与手机显示的总剩余空间不同；请清理 NavixMind 的模型/缓存文件，或选择较小的 GGUF 模型后重试。';
     }
     if (error is FormatException) return error.message;

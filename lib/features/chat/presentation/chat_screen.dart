@@ -372,9 +372,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (delta.streamId != _activeStreamId) return;
     if (delta.action == 'tools') {
       final index = _streamingMessageIndex;
-      if (index != null && index < _messages.length && _messages[index].content.isEmpty) {
+      if (index != null && index < _messages.length) {
         setState(() {
-          _messages.removeAt(index);
+          if (_messages[index].content.isEmpty) _messages.removeAt(index);
           _streamingMessageIndex = null;
         });
       }

@@ -625,10 +625,18 @@ class LocalLLMClient:
         except ToolError as e:
             raise APIError(f"Local inference error: {e}", 500)
 
-        if stream_id:
-            bridge.stream_delta(stream_id, "", action="tools")
-
         response_json = result.get('response', '{}')
+
+        if stream_id:
+            try:
+                streamed_response = json.loads(response_json)
+            except (TypeError, json.JSONDecodeError):
+                streamed_response = {}
+            has_tools = any(
+                block.get('type') == 'tool_use'
+                for block in streamed_response.get('content', [])
+            )
+            bridge.stream_delta(stream_id, "", action="tools" if has_tools else "flush")
 
         try:
             response = json.loads(response_json)
