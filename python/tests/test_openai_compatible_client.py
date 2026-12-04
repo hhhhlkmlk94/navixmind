@@ -58,6 +58,7 @@ def test_streaming_client_emits_deltas_and_collects_tool_call(monkeypatch):
 
     class StreamResponse:
         status_code = 200
+        headers = {"content-type": "text/event-stream"}
         closed = False
 
         def iter_lines(self, decode_unicode=True):

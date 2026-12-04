@@ -770,6 +770,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 await LocalLLMService.instance.unloadModel();
               }
               await StorageService.instance.setPreferredModel(model);
+              if (!mounted) return;
               setState(() => _preferredModel = model);
             },
             onUnloadModel: () async {

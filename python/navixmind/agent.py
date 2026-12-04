@@ -276,37 +276,62 @@ class OpenAICompatibleClient:
         usage = {}
         finish_reason = "stop"
         try:
-            for raw_line in response.iter_lines(decode_unicode=True):
-                if not raw_line:
-                    continue
-                line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
-                if not line.startswith("data:"):
-                    continue
-                data = line[5:].strip()
-                if data == "[DONE]":
-                    break
-                try:
-                    chunk = json.loads(data)
-                except json.JSONDecodeError:
-                    continue
-                if chunk.get("usage"):
-                    usage = chunk["usage"]
-                choice = (chunk.get("choices") or [{}])[0]
-                delta = choice.get("delta") or {}
-                content = delta.get("content")
+            content_type = (response.headers.get("content-type", "") or "").lower()
+            if "text/event-stream" not in content_type:
+                # Some OpenAI-compatible gateways ignore `stream: true`.
+                # Preserve compatibility by accepting their normal JSON reply.
+                data = response.json()
+                choice = (data.get("choices") or [{}])[0]
+                message = choice.get("message", {})
+                content = message.get("content")
                 if isinstance(content, str) and content:
                     text_parts.append(content)
                     get_bridge().stream_delta(stream_id, content)
-                for tool_delta in delta.get("tool_calls") or []:
-                    index = tool_delta.get("index", 0)
-                    target = tool_calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
-                    if tool_delta.get("id"):
-                        target["id"] = tool_delta["id"]
-                    function = tool_delta.get("function") or {}
-                    target["name"] += function.get("name", "")
-                    target["arguments"] += function.get("arguments", "")
-                if choice.get("finish_reason"):
-                    finish_reason = choice["finish_reason"]
+                for index, call in enumerate(message.get("tool_calls") or []):
+                    function = call.get("function") or {}
+                    try:
+                        arguments = json.loads(function.get("arguments", "{}"))
+                    except (TypeError, json.JSONDecodeError):
+                        arguments = {}
+                    tool_calls[index] = {
+                        "id": call.get("id", f"call_{index}"),
+                        "name": function.get("name", ""),
+                        "arguments": json.dumps(arguments),
+                    }
+                usage = data.get("usage", {})
+                finish_reason = choice.get("finish_reason") or "stop"
+            else:
+                for raw_line in response.iter_lines(decode_unicode=True):
+                    if not raw_line:
+                        continue
+                    line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    if chunk.get("usage"):
+                        usage = chunk["usage"]
+                    choice = (chunk.get("choices") or [{}])[0]
+                    delta = choice.get("delta") or {}
+                    content = delta.get("content")
+                    if isinstance(content, str) and content:
+                        text_parts.append(content)
+                        get_bridge().stream_delta(stream_id, content)
+                    for tool_delta in delta.get("tool_calls") or []:
+                        index = tool_delta.get("index", 0)
+                        target = tool_calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
+                        if tool_delta.get("id"):
+                            target["id"] = tool_delta["id"]
+                        function = tool_delta.get("function") or {}
+                        target["name"] += function.get("name", "")
+                        target["arguments"] += function.get("arguments", "")
+                    if choice.get("finish_reason"):
+                        finish_reason = choice["finish_reason"]
         finally:
             response.close()
         get_bridge().stream_delta(stream_id, "", action="tools" if tool_calls else "flush")
