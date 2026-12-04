@@ -237,15 +237,13 @@ class PythonBridge {
       persistedPaths = await _persistAttachedFiles(filePaths);
     }
 
-    scheduleMicrotask(() {
-      if (!_streamDeltaController.isClosed) {
-        _streamDeltaController.add(StreamDelta(
-          streamId: streamId,
-          text: '',
-          action: 'start',
-        ));
-      }
-    });
+    if (!_streamDeltaController.isClosed) {
+      _streamDeltaController.add(StreamDelta(
+        streamId: streamId,
+        text: '',
+        action: 'start',
+      ));
+    }
 
     final request = JsonRpcRequest(
       method: 'process_query',

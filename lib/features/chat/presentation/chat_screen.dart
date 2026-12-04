@@ -382,9 +382,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     }
     if (delta.action == 'error') {
       final index = _streamingMessageIndex;
-      if (index != null && index < _messages.length && _messages[index].content.isEmpty) {
+      if (index != null && index < _messages.length) {
         setState(() {
-          _messages.removeAt(index);
+          if (_messages[index].content.isEmpty) _messages.removeAt(index);
           _streamingMessageIndex = null;
         });
       }
@@ -518,6 +518,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         });
       } else if (response.isError) {
         setState(() {
+          _removeEmptyStreamingMessage();
+          _activeStreamId = null;
+          _streamingMessageIndex = null;
           _messages.add(ChatMessage(
             role: MessageRole.error,
             content: response.error?.message ?? '未知错误',
@@ -528,6 +531,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         // Unexpected response format
         debugPrint('Unexpected response: $response');
         setState(() {
+          _removeEmptyStreamingMessage();
+          _activeStreamId = null;
+          _streamingMessageIndex = null;
           _messages.add(ChatMessage(
             role: MessageRole.error,
             content: '智能体返回了意外响应',
@@ -542,6 +548,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       await AnalyticsService.instance.queryFailed(error: e.toString());
       if (!mounted) return;
       setState(() {
+        _removeEmptyStreamingMessage();
+        _activeStreamId = null;
+        _streamingMessageIndex = null;
         _messages.add(ChatMessage(
           role: MessageRole.error,
           content: e.toString(),
@@ -560,6 +569,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         });
         _scrollToBottom();
       }
+    }
+  }
+
+  void _removeEmptyStreamingMessage() {
+    final index = _streamingMessageIndex;
+    if (index != null &&
+        index >= 0 &&
+        index < _messages.length &&
+        _messages[index].content.isEmpty) {
+      _messages.removeAt(index);
     }
   }
 
