@@ -35,6 +35,11 @@ subprojects {
             }
             // Force compileSdk for lStar compatibility
             compileSdk 35
+            // The WebView library's own release R8 task cannot resolve Flutter's
+            // Android BackEvent reference. Keep app-level shrinking enabled.
+            if (project.name == 'flutter_inappwebview_android') {
+                buildTypes.getByName('release').minifyEnabled = false
+            }
         }
     }
 
