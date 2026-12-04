@@ -24,6 +24,21 @@ rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+
+// The WebView plugin enables its own release minifier during project evaluation.
+// Flutter 3.22 references API-34 BackEvent while this plugin compiles against API 34;
+// disable only that library minifier after its Android DSL is finalized.
+gradle.beforeProject { target ->
+    if (target.name == 'flutter_inappwebview_android') {
+        target.afterEvaluate {
+            target.android.buildTypes.getByName('release').minifyEnabled = false
+            target.tasks.matching { it.name == 'minifyReleaseWithR8' }.configureEach {
+                enabled = false
+            }
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(':app')
 
@@ -47,14 +62,6 @@ subprojects {
         }
     }
 
-    project.afterEvaluate {
-        if (project.name == 'flutter_inappwebview_android') {
-            project.android.buildTypes.getByName('release').minifyEnabled = false
-            project.tasks.matching { it.name == 'minifyReleaseWithR8' }.configureEach {
-                enabled = false
-            }
-        }
-    }
 }
 
 tasks.register("clean", Delete) {
