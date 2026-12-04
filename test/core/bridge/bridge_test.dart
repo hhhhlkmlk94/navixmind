@@ -643,7 +643,7 @@ void main() {
       expect(params.containsKey('api_key'), isTrue);
     });
 
-    test('handles empty API Key（可选）, () {
+    test('handles empty API key', () {
       final request = JsonRpcRequest(
         method: 'set_mentiora_key',
         params: {'api_key': ''},
@@ -667,7 +667,7 @@ void main() {
       expect(json['params']['api_key'], equals(specialKey));
     });
 
-    test('handles very long API Key（可选）, () {
+    test('handles very long API key', () {
       final longKey = 'sk-' + 'a' * 500;
       final request = JsonRpcRequest(
         method: 'set_mentiora_key',

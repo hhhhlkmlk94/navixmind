@@ -61,7 +61,7 @@ void main() {
             )).called(1);
       });
 
-      test('stores empty string API Key（可选）, () async {
+      test('stores empty string API key', () async {
         when(() => mockStorage.write(
               key: 'mentiora_api_key',
               value: '',
@@ -75,7 +75,7 @@ void main() {
             )).called(1);
       });
 
-      test('overwrites existing API Key（可选）, () async {
+      test('overwrites existing API key', () async {
         when(() => mockStorage.write(
               key: 'mentiora_api_key',
               value: any(named: 'value'),
@@ -94,7 +94,7 @@ void main() {
             )).called(1);
       });
 
-      test('handles special characters in API Key（可选）, () async {
+      test('handles special characters in API key', () async {
         const specialKey = 'mnt-!@#\$%^&*()_+-=[]{}|;:,.<>?';
         when(() => mockStorage.write(
               key: 'mentiora_api_key',
@@ -109,7 +109,7 @@ void main() {
             )).called(1);
       });
 
-      test('handles very long API Key（可选）, () async {
+      test('handles very long API key', () async {
         final longKey = 'mnt-${'x' * 1000}';
         when(() => mockStorage.write(
               key: 'mentiora_api_key',
@@ -124,7 +124,7 @@ void main() {
             )).called(1);
       });
 
-      test('handles whitespace-only API Key（可选）, () async {
+      test('handles whitespace-only API key', () async {
         const whitespaceKey = '   \t\n  ';
         when(() => mockStorage.write(
               key: 'mentiora_api_key',
@@ -139,7 +139,7 @@ void main() {
             )).called(1);
       });
 
-      test('handles unicode characters in API Key（可选）, () async {
+      test('handles unicode characters in API key', () async {
         const unicodeKey = 'mnt-\u{1F600}-\u{1F3A8}-\u{1F680}';
         when(() => mockStorage.write(
               key: 'mentiora_api_key',
@@ -154,7 +154,7 @@ void main() {
             )).called(1);
       });
 
-      test('handles newlines in API Key（可选）, () async {
+      test('handles newlines in API key', () async {
         const multilineKey = 'line1\nline2\nline3';
         when(() => mockStorage.write(
               key: 'mentiora_api_key',
@@ -171,7 +171,7 @@ void main() {
     });
 
     group('getMentioraApiKey', () {
-      test('returns stored Mentiora API Key（可选）, () async {
+      test('returns stored Mentiora API key', () async {
         when(() => mockStorage.read(key: 'mentiora_api_key'))
             .thenAnswer((_) async => 'mnt-test-key-123');
 
@@ -530,7 +530,7 @@ void main() {
   });
 
   group('StorageService Mentiora API Key Concurrent operations', () {
-    test('handles multiple concurrent reads of Mentiora API Key（可选）, () async {
+    test('handles multiple concurrent reads of Mentiora API key', () async {
       when(() => mockStorage.read(key: 'mentiora_api_key'))
           .thenAnswer((_) async => 'mnt-concurrent-key');
 
@@ -612,7 +612,7 @@ void main() {
           )).called(1);
     });
 
-    test('handles null bytes in API Key（可选）, () async {
+    test('handles null bytes in API key', () async {
       const nullByteKey = 'mnt-key\x00with-null';
       when(() => mockStorage.write(
             key: 'mentiora_api_key',
