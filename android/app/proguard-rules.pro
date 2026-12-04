@@ -1,4 +1,5 @@
 # Flutter wrapper - keep everything
+-dontwarn android.window.BackEvent
 -keep class io.flutter.** { *; }
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }
