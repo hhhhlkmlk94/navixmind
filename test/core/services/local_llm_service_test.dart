@@ -38,7 +38,7 @@ void main() {
     );
     final message = LocalLLMService.describeGgufImportError(error);
     expect(message, contains('可用空间不足'));
-    expect(message, contains('释放'));
+    expect(message, contains('清理'));
   });
 
   test('rejects invalid GGUF headers', () async {
