@@ -66,14 +66,14 @@ void main() {
     }
 
     testWidgets('displays title', (tester) async {
-      await tester.pumpWidget(createTestWidget(title: 'Claude API Key'));
+      await tester.pumpWidget(createTestWidget(title: '云端 API Key'));
 
-      expect(find.text('Claude API Key'), findsOneWidget);
+      expect(find.text('云端 API Key'), findsOneWidget);
     });
 
     testWidgets('displays subtitle when provided', (tester) async {
       await tester.pumpWidget(createTestWidget(
-        title: 'Claude API Key',
+        title: '云端 API Key',
         subtitle: 'Configured',
       ));
 
@@ -276,7 +276,7 @@ void main() {
     });
   });
 
-  group('_SettingsTile System Prompt subtitle', () {
+  group('_SettingsTile 系统提示词 subtitle', () {
     Widget createTestWidget({
       required String title,
       String? subtitle,
@@ -292,23 +292,23 @@ void main() {
       );
     }
 
-    testWidgets('System Prompt tile shows Custom subtitle when custom prompt is set', (tester) async {
+    testWidgets('系统提示词 tile shows Custom subtitle when custom prompt is set', (tester) async {
       await tester.pumpWidget(createTestWidget(
-        title: 'System Prompt',
+        title: '系统提示词',
         subtitle: 'Custom',
       ));
 
-      expect(find.text('System Prompt'), findsOneWidget);
+      expect(find.text('系统提示词'), findsOneWidget);
       expect(find.text('Custom'), findsOneWidget);
     });
 
-    testWidgets('System Prompt tile shows Default subtitle when no custom prompt', (tester) async {
+    testWidgets('系统提示词 tile shows Default subtitle when no custom prompt', (tester) async {
       await tester.pumpWidget(createTestWidget(
-        title: 'System Prompt',
+        title: '系统提示词',
         subtitle: 'Default',
       ));
 
-      expect(find.text('System Prompt'), findsOneWidget);
+      expect(find.text('系统提示词'), findsOneWidget);
       expect(find.text('Default'), findsOneWidget);
     });
   });
@@ -325,10 +325,10 @@ void main() {
       );
     }
 
-    testWidgets('displays System Prompt title in app bar', (tester) async {
+    testWidgets('displays 系统提示词 title in app bar', (tester) async {
       await tester.pumpWidget(createTestWidget());
 
-      expect(find.text('System Prompt'), findsOneWidget);
+      expect(find.text('系统提示词'), findsOneWidget);
     });
 
     testWidgets('shows default prompt text initially', (tester) async {
@@ -1097,7 +1097,7 @@ class _TestSystemPromptEditorState extends State<_TestSystemPromptEditor> {
       backgroundColor: NavixTheme.background,
       appBar: AppBar(
         backgroundColor: NavixTheme.background,
-        title: const Text('System Prompt'),
+        title: const Text('系统提示词'),
         actions: [
           TextButton(
             onPressed: _resetToDefault,

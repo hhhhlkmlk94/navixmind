@@ -1,53 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('ApiUsage cost calculation', () {
-    test('calculates claude-sonnet-4 cost correctly', () {
-      final cost = _calculateCost('claude-sonnet-4-20250514', 1000, 500);
-
-      // Input: 1000 tokens at $0.003/1K = $0.003
-      // Output: 500 tokens at $0.015/1K = $0.0075
-      // Total: $0.0105
-      expect(cost, closeTo(0.0105, 0.0001));
-    });
-
-    test('calculates claude-haiku-4 cost correctly', () {
-      final cost = _calculateCost('claude-haiku-4-20250514', 1000, 500);
-
-      // Input: 1000 tokens at $0.00025/1K = $0.00025
-      // Output: 500 tokens at $0.00125/1K = $0.000625
-      // Total: $0.000875
-      expect(cost, closeTo(0.000875, 0.0001));
-    });
-
-    test('uses sonnet pricing for unknown models', () {
-      final unknownCost = _calculateCost('unknown-model', 1000, 500);
-      final sonnetCost = _calculateCost('claude-sonnet-4-20250514', 1000, 500);
-
-      expect(unknownCost, equals(sonnetCost));
-    });
-
-    test('handles zero tokens', () {
-      final cost = _calculateCost('claude-sonnet-4-20250514', 0, 0);
-      expect(cost, equals(0.0));
-    });
-
-    test('handles large token counts', () {
-      // 100K input, 50K output (simulating a large conversation)
-      final cost = _calculateCost('claude-sonnet-4-20250514', 100000, 50000);
-
-      // Input: 100K at $0.003/1K = $0.30
-      // Output: 50K at $0.015/1K = $0.75
-      // Total: $1.05
-      expect(cost, closeTo(1.05, 0.01));
-    });
-
-    test('haiku is significantly cheaper than sonnet', () {
-      final sonnetCost = _calculateCost('claude-sonnet-4-20250514', 10000, 5000);
-      final haikuCost = _calculateCost('claude-haiku-4-20250514', 10000, 5000);
-
-      // Haiku should be ~12x cheaper
-      expect(haikuCost, lessThan(sonnetCost / 10));
+  group('Provider-agnostic usage tracking', () {
+    test('does not estimate provider-specific costs from arbitrary model IDs', () {
+      expect(_calculateCost('any-provider/model-id', 1000, 500), equals(0));
     });
   });
 
@@ -235,49 +191,17 @@ void main() {
     });
   });
 
-  group('Model comparison', () {
-    test('sonnet has higher quality but higher cost', () {
-      // Same token usage
-      final inputTokens = 10000;
-      final outputTokens = 5000;
-
-      final sonnetCost = _calculateCost('claude-sonnet-4-20250514', inputTokens, outputTokens);
-      final haikuCost = _calculateCost('claude-haiku-4-20250514', inputTokens, outputTokens);
-
-      expect(sonnetCost, greaterThan(haikuCost));
-    });
-
-    test('output tokens cost more than input tokens', () {
-      // For sonnet: input=$0.003/1K, output=$0.015/1K (5x more expensive)
-      final inputOnlyCost = _calculateCost('claude-sonnet-4-20250514', 1000, 0);
-      final outputOnlyCost = _calculateCost('claude-sonnet-4-20250514', 0, 1000);
-
-      expect(outputOnlyCost, greaterThan(inputOnlyCost));
-      expect(outputOnlyCost / inputOnlyCost, closeTo(5.0, 0.01));
+  group('Provider-agnostic cost records', () {
+    test('an arbitrary model ID has no inferred provider price', () {
+      expect(_calculateCost('gateway/model', 10000, 5000), equals(0));
     });
   });
 
   group('Edge cases', () {
-    test('handles very small token counts', () {
-      final cost = _calculateCost('claude-sonnet-4-20250514', 1, 1);
-      expect(cost, greaterThan(0));
-    });
-
-    test('handles maximum realistic token counts', () {
-      // ~200K context window
-      final cost = _calculateCost('claude-sonnet-4-20250514', 200000, 4096);
-
-      // Should be a reasonable number
-      expect(cost, lessThan(1.0));
-      expect(cost, greaterThan(0.5));
-    });
-
-    test('precision is maintained for small costs', () {
-      final cost = _calculateCost('claude-haiku-4-20250514', 100, 50);
-
-      // Should have meaningful precision
-      expect(cost, greaterThan(0));
-      expect(cost, lessThan(0.0001));
+    test('estimated cost stays zero for any token volume', () {
+      expect(_calculateCost('provider/model-standard', 1, 1), equals(0));
+      expect(_calculateCost('provider/model-standard', 200000, 4096), equals(0));
+      expect(_calculateCost('provider/model-light', 100, 50), equals(0));
     });
   });
 
@@ -343,7 +267,7 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 1000,
           outputTokens: 500,
           estimatedCostUsd: 0.0105,
@@ -355,7 +279,7 @@ void main() {
 
       expect(lines.length, equals(2)); // Header + 1 data row
       expect(lines[1], contains('2024-06-15'));
-      expect(lines[1], contains('claude-sonnet-4-20250514'));
+      expect(lines[1], contains('provider/model-standard'));
       expect(lines[1], contains('1000'));
       expect(lines[1], contains('500'));
       expect(lines[1], contains('0.010500'));
@@ -365,14 +289,14 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 1000,
           outputTokens: 500,
           estimatedCostUsd: 0.0105,
         ),
         _MockApiUsageFull(
           date: DateTime(2024, 6, 16),
-          model: 'claude-haiku-4-20250514',
+          model: 'provider/model-light',
           inputTokens: 2000,
           outputTokens: 1000,
           estimatedCostUsd: 0.00175,
@@ -389,7 +313,7 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 1, 5),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 100,
           outputTokens: 50,
           estimatedCostUsd: 0.001,
@@ -405,7 +329,7 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-haiku-4-20250514',
+          model: 'provider/model-light',
           inputTokens: 10,
           outputTokens: 5,
           estimatedCostUsd: 0.0000087,
@@ -422,7 +346,7 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 100000,
           outputTokens: 50000,
           estimatedCostUsd: 1.05,
@@ -440,21 +364,21 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 14),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 100,
           outputTokens: 50,
           estimatedCostUsd: 0.001,
         ),
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 200,
           outputTokens: 100,
           estimatedCostUsd: 0.002,
         ),
         _MockApiUsageFull(
           date: DateTime(2024, 6, 16),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 300,
           outputTokens: 150,
           estimatedCostUsd: 0.003,
@@ -473,14 +397,14 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 1000,
           outputTokens: 500,
           estimatedCostUsd: 0.0105,
         ),
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-haiku-4-20250514',
+          model: 'provider/model-light',
           inputTokens: 1000,
           outputTokens: 500,
           estimatedCostUsd: 0.000875,
@@ -489,8 +413,8 @@ void main() {
 
       final csv = _exportToCsv(usages);
 
-      expect(csv, contains('claude-sonnet-4-20250514'));
-      expect(csv, contains('claude-haiku-4-20250514'));
+      expect(csv, contains('provider/model-standard'));
+      expect(csv, contains('provider/model-light'));
     });
 
     test('CSV header matches expected columns', () {
@@ -510,7 +434,7 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 0,
           outputTokens: 0,
           estimatedCostUsd: 0.0,
@@ -528,14 +452,14 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2023, 12, 31),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 100,
           outputTokens: 50,
           estimatedCostUsd: 0.001,
         ),
         _MockApiUsageFull(
           date: DateTime(2024, 1, 1),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 200,
           outputTokens: 100,
           estimatedCostUsd: 0.002,
@@ -552,7 +476,7 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-haiku-4-20250514',
+          model: 'provider/model-light',
           inputTokens: 1,
           outputTokens: 1,
           estimatedCostUsd: 0.00000175,
@@ -569,21 +493,21 @@ void main() {
       final usages = [
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 1000,
           outputTokens: 500,
           estimatedCostUsd: 0.0105,
         ),
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 2000,
           outputTokens: 1000,
           estimatedCostUsd: 0.021,
         ),
         _MockApiUsageFull(
           date: DateTime(2024, 6, 15),
-          model: 'claude-haiku-4-20250514',
+          model: 'provider/model-light',
           inputTokens: 500,
           outputTokens: 250,
           estimatedCostUsd: 0.0004375,
@@ -783,16 +707,7 @@ void main() {
 // Helper functions that simulate the implementation
 
 double _calculateCost(String model, int inputTokens, int outputTokens) {
-  const pricing = {
-    'claude-sonnet-4-20250514': {'input': 0.003, 'output': 0.015},
-    'claude-haiku-4-20250514': {'input': 0.00025, 'output': 0.00125},
-  };
-
-  final modelPricing = pricing[model] ?? pricing['claude-sonnet-4-20250514']!;
-  final inputCost = (inputTokens / 1000) * modelPricing['input']!;
-  final outputCost = (outputTokens / 1000) * modelPricing['output']!;
-
-  return inputCost + outputCost;
+  return 0;
 }
 
 String _formatCost(double cost) {

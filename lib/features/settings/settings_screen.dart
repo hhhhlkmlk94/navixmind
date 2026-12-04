@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -277,7 +278,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoading = true;
   bool _hasApiKey = false;
-  String _apiProvider = 'anthropic';
   String _apiBaseUrl = 'https://api.openai.com/v1';
   String _apiModel = '';
   bool _isGoogleConnected = false;
@@ -286,7 +286,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   int _dailyTokenLimit = 100000;
   int _monthlyTokenLimit = 1000000;
   bool _limitEnabled = true;
-  String _preferredModel = 'auto';
+  String _preferredModel = '';
   int _toolTimeout = 30;
   int _maxIterations = 50;
   int _maxToolCalls = 50;
@@ -367,7 +367,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _isLoading = false;
       _hasApiKey = hasKey;
-      _apiProvider = apiConfig['provider']!;
       _apiBaseUrl = apiConfig['baseUrl']!;
       _apiModel = apiConfig['model']!;
       _isGoogleConnected = isConnected;
@@ -396,7 +395,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            hintText: 'API Key（留空则移除）',
+            hintText: 'API Key（可选；留空则移除）',
           ),
           obscureText: true,
         ),
@@ -416,6 +415,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (result != null) {
       if (result.isEmpty) {
         await StorageService.instance.deleteApiKey();
+        await PythonBridge.instance.setApiKey('');
         setState(() {
           _hasApiKey = false;
         });
@@ -426,6 +426,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }
       } else {
         await StorageService.instance.setApiKey(result);
+        await PythonBridge.instance.setApiKey(result);
         setState(() {
           _hasApiKey = true;
         });
@@ -441,39 +442,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _configureCloudApi() async {
     final baseController = TextEditingController(text: _apiBaseUrl);
     final modelController = TextEditingController(text: _apiModel);
-    var provider = _apiProvider;
     final save = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('云端 API 提供方'),
+      builder: (context) => AlertDialog(
+          title: const Text('OpenAI 兼容 API'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButtonFormField<String>(
-                  value: provider,
-                  decoration: const InputDecoration(labelText: 'Provider'),
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'anthropic', child: Text('Anthropic Claude')),
-                    DropdownMenuItem(
-                        value: 'openai_compatible',
-                        child: Text('OpenAI-compatible')),
-                  ],
-                  onChanged: (value) =>
-                      setDialogState(() => provider = value ?? 'anthropic'),
+                TextField(
+                  key: const Key('openai-base-url'),
+                  controller: baseController,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'API 地址',
+                    hintText: 'https://api.openai.com/v1',
+                  ),
                 ),
-                if (provider == 'openai_compatible') ...[
-                  TextField(
-                    controller: baseController,
-                    decoration: const InputDecoration(labelText: 'Base URL'),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('openai-model-id'),
+                  controller: modelController,
+                  decoration: const InputDecoration(
+                    labelText: '模型 ID',
+                    hintText: '使用“拉取模型”选择或输入 ID',
                   ),
-                  TextField(
-                    controller: modelController,
-                    decoration: const InputDecoration(labelText: 'Model ID'),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final models = await _fetchOpenAiModels(
+                        baseController.text.trim(),
+                      );
+                      if (!context.mounted) return;
+                      if (models.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('未获取到模型，请检查 API 地址和 Key（部分服务无需 Key）'),
+                          ),
+                        );
+                        return;
+                      }
+                      final selected = await showModalBottomSheet<String>(
+                        context: context,
+                        builder: (sheetContext) => SafeArea(
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: models
+                                .map((id) => ListTile(
+                                      title: Text(id),
+                                      onTap: () => Navigator.pop(sheetContext, id),
+                                    ))
+                                .toList(),
+                          ),
+                        ),
+                      );
+                      if (selected != null) modelController.text = selected;
+                    },
+                    icon: const Icon(Icons.cloud_download_outlined),
+                    label: const Text('拉取模型列表'),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -486,39 +517,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: const Text('保存')),
           ],
         ),
-      ),
     );
     if (save != true) return;
     final baseUrl = baseController.text.trim();
     final model = modelController.text.trim();
-    if (provider == 'openai_compatible') {
-      final uri = Uri.tryParse(baseUrl);
-      if (uri == null ||
-          !uri.hasScheme ||
-          !{'http', 'https'}.contains(uri.scheme) ||
-          model.isEmpty) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text('Enter a valid base URL and model ID')),
-          );
-        }
-        return;
+    final uri = Uri.tryParse(baseUrl);
+    if (uri == null ||
+        !uri.hasScheme ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        model.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('请输入有效的 API 地址和模型 ID')),
+        );
       }
+      return;
     }
-    final config = {'provider': provider, 'baseUrl': baseUrl, 'model': model};
     await StorageService.instance.setCloudApiConfig(
-      provider: provider,
       baseUrl: baseUrl,
       model: model,
     );
-    await PythonBridge.instance.setCloudApiConfig(config);
+    await PythonBridge.instance.setCloudApiConfig({
+      'baseUrl': baseUrl,
+      'model': model,
+    });
     if (mounted) {
       setState(() {
-        _apiProvider = provider;
         _apiBaseUrl = baseUrl;
         _apiModel = model;
       });
+    }
+  }
+
+  Future<List<String>> _fetchOpenAiModels(String baseUrl) async {
+    final uri = Uri.tryParse(baseUrl);
+    if (uri == null || !{'http', 'https'}.contains(uri.scheme)) return [];
+    final basePath = uri.path
+        .replaceFirst(RegExp(r'/+$'), '')
+        .replaceFirst(RegExp(r'/chat/completions$'), '');
+    final modelsUri = uri.replace(
+      path: '${basePath.isEmpty ? '' : basePath}/models',
+      query: null,
+      fragment: null,
+    );
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final apiKey = await StorageService.instance.getApiKey();
+      final request = await client.getUrl(modelsUri).timeout(
+            const Duration(seconds: 20),
+          );
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      if (apiKey != null && apiKey.isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
+      }
+      final response = await request.close().timeout(
+            const Duration(seconds: 20),
+          );
+      if (response.statusCode != HttpStatus.ok) return [];
+      final body = jsonDecode(await utf8.decodeStream(response));
+      if (body is! Map<String, dynamic> || body['data'] is! List) return [];
+      final ids = (body['data'] as List)
+          .whereType<Map>()
+          .map((item) => item['id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+      return ids;
+    } catch (error) {
+      debugPrint('[Settings] Model list fetch failed: $error');
+      return [];
+    } finally {
+      client.close(force: true);
     }
   }
 
@@ -531,7 +602,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            hintText: 'Enter key (leave empty to remove)',
+            hintText: '输入密钥（留空则移除）',
           ),
           obscureText: true,
         ),
@@ -556,7 +627,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Mentiora key removed')),
+            const SnackBar(content: Text('已移除 Mentiora 密钥')),
           );
         }
       } else {
@@ -572,7 +643,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Mentiora key saved')),
+            const SnackBar(content: Text('Mentiora 密钥已保存')),
           );
         }
       }
@@ -597,7 +668,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sign-in failed: $e')),
+          SnackBar(content: Text('登录失败：$e')),
         );
       }
     }
@@ -610,7 +681,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google account disconnected')),
+        const SnackBar(content: Text('已断开 Google 账号')),
       );
     }
   }
@@ -659,10 +730,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: _isLoading ? null : _setApiKey,
           ),
           _SettingsTile(
-            title: '云端 API 提供方',
-            subtitle: _apiProvider == 'anthropic'
-                ? 'Anthropic Claude'
-                : 'OpenAI-compatible · ${_apiModel.isEmpty ? _apiBaseUrl : _apiModel}',
+            title: 'OpenAI 兼容云端 API',
+            subtitle: _apiModel.isEmpty
+                ? '尚未选择模型'
+                : '$_apiModel · $_apiBaseUrl',
             onTap: _isLoading ? null : _configureCloudApi,
           ),
           _SettingsTile(
@@ -703,8 +774,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 builder: (context) => AlertDialog(
                   title: const Text('删除模型'),
                   content: Text(
-                    'Delete ${ModelRegistry.getById(modelId)?.displayName ?? modelId}? '
-                    '之后可重新导入。',
+                    '确定删除 ${ModelRegistry.getById(modelId)?.displayName ?? modelId}？删除后可重新导入。',
                   ),
                   actions: [
                     TextButton(
@@ -723,10 +793,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               );
               if (confirm == true) {
                 await LocalLLMService.instance.deleteModel(modelId);
-                // If the deleted model was selected, switch back to auto
+                // If the selected local model is deleted, return to cloud mode.
                 if (_preferredModel == modelId) {
-                  await StorageService.instance.setPreferredModel('auto');
-                  setState(() => _preferredModel = 'auto');
+                  await StorageService.instance.setPreferredModel('');
+                  setState(() => _preferredModel = '');
                 }
               }
             },
@@ -735,8 +805,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // System Prompt
           _SettingsTile(
-            title: 'System Prompt',
-            subtitle: _hasCustomPrompt ? 'Custom' : 'Default',
+            title: '系统提示词',
+            subtitle: _hasCustomPrompt ? '自定义' : '默认',
             onTap: () async {
               await Navigator.push<bool>(
                 context,
@@ -750,11 +820,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
 
-          // Self Improve
+          // 自我改进
           _SettingsTile(
-            title: 'Self Improve',
+            title: '自动优化提示词',
             subtitle:
-                'Show button to auto-improve system prompt from conversation',
+                '在对话中显示自动优化系统提示词按钮',
             trailing: Switch(
               value: _selfImproveEnabled,
               onChanged: (value) async {
@@ -765,11 +835,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          // Tool Timeout
+          // 工具超时
           _SettingsTile(
-            title: 'Tool Timeout',
-            subtitle:
-                '${_toolTimeout}s — max wait for native tools (OCR, etc.)',
+            title: '工具超时',
+            subtitle: '${_toolTimeout} 秒 — OCR 等原生工具的最长等待时间',
             trailing: DropdownButton<int>(
               value: _toolTimeout,
               underline: const SizedBox(),
@@ -788,10 +857,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          // Agent Limits
+          // 智能体限制
           _SettingsTile(
-            title: 'Max Steps per Query',
-            subtitle: '$_maxIterations — reasoning steps before stopping',
+            title: '单次查询最大步骤数',
+            subtitle: '$_maxIterations — 达到后停止处理',
             trailing: DropdownButton<int>(
               value: _maxIterations,
               underline: const SizedBox(),
@@ -810,8 +879,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           _SettingsTile(
-            title: 'Max Tool Calls per Query',
-            subtitle: '$_maxToolCalls — tool executions before stopping',
+            title: '单次查询最大工具调用次数',
+            subtitle: '$_maxToolCalls — 达到后停止处理',
             trailing: DropdownButton<int>(
               value: _maxToolCalls,
               underline: const SizedBox(),
@@ -830,8 +899,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           _SettingsTile(
-            title: 'Max Response Tokens',
-            subtitle: '$_maxTokens — per API call (higher = longer responses)',
+            title: '单次响应最大 Token 数',
+            subtitle: '$_maxTokens — 每次 API 请求的上限（数值越大，回复可能越长）',
             trailing: DropdownButton<int>(
               value: _maxTokens,
               underline: const SizedBox(),
@@ -853,32 +922,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // Google Account Section
-          _SectionHeader(title: 'Connected Accounts'),
+          _SectionHeader(title: '已连接账号'),
           _SettingsTile(
-            title: 'Google Account',
+            title: 'Google 账号',
             subtitle: _isGoogleConnected
-                ? AuthService.instance.currentUser?.email ?? 'Connected'
-                : 'Not connected',
+                ? AuthService.instance.currentUser?.email ?? '已连接'
+                : '未连接',
             trailing: _isGoogleConnected
                 ? TextButton(
                     onPressed: _disconnectGoogle,
-                    child: const Text('Disconnect'),
+                    child: const Text('断开连接'),
                   )
                 : ElevatedButton(
                     onPressed: _connectGoogle,
-                    child: const Text('Connect'),
+                    child: const Text('连接'),
                   ),
           ),
 
           const SizedBox(height: 24),
 
           // Usage Section
-          _SectionHeader(title: 'Usage & Limits'),
+          _SectionHeader(title: '用量与限额'),
 
           // Token limits toggle
           _SettingsTile(
-            title: 'Enable Token Limits',
-            subtitle: 'Pause agent when limits are reached',
+            title: '启用 Token 限额',
+            subtitle: '达到限额时暂停智能体',
             trailing: Switch(
               value: _limitEnabled,
               onChanged: (value) async {
@@ -891,7 +960,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Today's usage with progress bar
           _TokenUsageCard(
-            title: 'Today',
+            title: '今日',
             usedTokens: _todayTokens,
             tokenLimit: _dailyTokenLimit,
             enabled: _limitEnabled,
@@ -900,7 +969,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Month's usage with progress bar
           _TokenUsageCard(
-            title: 'This Month',
+            title: '本月',
             usedTokens: _monthTokens,
             tokenLimit: _monthlyTokenLimit,
             enabled: _limitEnabled,
@@ -911,7 +980,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Export usage button
           _SettingsTile(
-            title: 'Export Usage Data',
+            title: '导出用量数据',
             subtitle: '导出用量历史为 CSV',
             trailing: const Icon(Icons.download, size: 20),
             onTap: _exportUsageData,
@@ -920,9 +989,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // Legal Section
-          _SectionHeader(title: 'Legal'),
+          _SectionHeader(title: '法律信息'),
           _SettingsTile(
-            title: 'Terms of Service',
+            title: '服务条款',
             onTap: () {
               Navigator.push(
                 context,
@@ -933,7 +1002,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           _SettingsTile(
-            title: 'Privacy Policy',
+            title: '隐私政策',
             onTap: () {
               Navigator.push(
                 context,
@@ -947,13 +1016,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // About Section
-          _SectionHeader(title: 'About'),
+          _SectionHeader(title: '关于'),
           _SettingsTile(
-            title: 'Version',
+            title: '版本',
             subtitle: '1.0.0',
           ),
           _SettingsTile(
-            title: 'Licenses',
+            title: '开源许可',
             onTap: () {
               _registerExtraLicenses();
               showLicensePage(
@@ -978,21 +1047,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) setState(() => _preferredModel = model.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Imported ${model.displayName}')),
+          SnackBar(content: Text('已导入 ${model.displayName}')),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('GGUF import failed: $error')),
+          SnackBar(content: Text('GGUF 导入失败：$error')),
         );
       }
     }
   }
 
   Future<void> _setDailyTokenLimit() async {
-    final result =
-        await _showTokenLimitDialog('Daily Token Limit', _dailyTokenLimit);
+    final result = await _showTokenLimitDialog('每日 Token 限额', _dailyTokenLimit);
     if (result != null) {
       await StorageService.instance.setDailyTokenLimit(result);
       setState(() => _dailyTokenLimit = result);
@@ -1000,8 +1068,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setMonthlyTokenLimit() async {
-    final result =
-        await _showTokenLimitDialog('Monthly Token Limit', _monthlyTokenLimit);
+    final result = await _showTokenLimitDialog('每月 Token 限额', _monthlyTokenLimit);
     if (result != null) {
       await StorageService.instance.setMonthlyTokenLimit(result);
       setState(() => _monthlyTokenLimit = result);
@@ -1028,10 +1095,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               keyboardType: TextInputType.number,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'Token limit',
-                hintText: 'e.g. 100000',
+                labelText: 'Token 限额',
+                hintText: '例如：100000',
                 suffixText: 'tokens',
-                helperText: 'Current: ${_formatTokens(currentValue)}',
+                helperText: '当前：${_formatTokens(currentValue)}',
               ),
             ),
             const SizedBox(height: 12),
@@ -1096,10 +1163,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Exported to: $filePath'),
+            content: Text('已导出至：$filePath'),
             duration: const Duration(seconds: 5),
             action: SnackBarAction(
-              label: 'OK',
+              label: '好的',
               onPressed: () {},
             ),
           ),
@@ -1108,7 +1175,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $e')),
+          SnackBar(content: Text('导出失败：$e')),
         );
       }
     }
@@ -1195,20 +1262,6 @@ class _ModelSelector extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Cloud Models section
-            Text(
-              '云端模型（需要 API Key）',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: NavixTheme.textSecondary,
-                  ),
-            ),
-            const SizedBox(height: 8),
-            ...ModelRegistry.cloudModels.map(
-              (model) => _buildCloudModelTile(context, model),
-            ),
-
-            const Divider(height: 24),
-
             // Offline Models section
             Row(
               children: [
@@ -1244,52 +1297,6 @@ class _ModelSelector extends StatelessWidget {
                 onPressed: importProgress == null ? onImportModel : null,
                 icon: const Icon(Icons.file_open),
                 label: const Text('从设备导入 GGUF'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCloudModelTile(BuildContext context, ModelInfo model) {
-    final isSelected = selectedModel == model.id;
-    return InkWell(
-      onTap: () => onChanged(model.id),
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            Radio<String>(
-              value: model.id,
-              groupValue: selectedModel,
-              onChanged: (value) {
-                if (value != null) onChanged(value);
-              },
-              activeColor: NavixTheme.primary,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    model.displayName,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: isSelected
-                              ? NavixTheme.textPrimary
-                              : NavixTheme.textSecondary,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.w400,
-                        ),
-                  ),
-                  Text(
-                    model.description,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: NavixTheme.textTertiary,
-                        ),
-                  ),
-                ],
               ),
             ),
           ],
@@ -1433,7 +1440,7 @@ class _ModelSelector extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  'Loaded',
+                  '已加载',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: NavixTheme.success,
                         fontSize: 10,
@@ -1453,7 +1460,7 @@ class _ModelSelector extends StatelessWidget {
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: const Text('Unload'),
+                  child: const Text('卸载'),
                 ),
               ),
             ] else ...[
@@ -1502,7 +1509,7 @@ class _ModelSelector extends StatelessWidget {
             const SizedBox(width: 4),
             Flexible(
               child: Text(
-                state?.errorMessage ?? 'GGUF unavailable',
+                state?.errorMessage ?? 'GGUF 不可用',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: NavixTheme.error,
                     ),
@@ -1519,7 +1526,7 @@ class _ModelSelector extends StatelessWidget {
                   textStyle: const TextStyle(fontSize: 12),
                   side: BorderSide(color: NavixTheme.primary),
                 ),
-                child: const Text('Retry'),
+                child: const Text('重试'),
               ),
             ),
           ],
@@ -1691,7 +1698,7 @@ class _SystemPromptEditorState extends State<_SystemPromptEditor> {
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('System prompt saved')),
+        const SnackBar(content: Text('系统提示词已保存')),
       );
       Navigator.pop(context, true);
     }
@@ -1717,11 +1724,11 @@ class _SystemPromptEditorState extends State<_SystemPromptEditor> {
       backgroundColor: NavixTheme.background,
       appBar: AppBar(
         backgroundColor: NavixTheme.background,
-        title: const Text('System Prompt'),
+        title: const Text('系统提示词'),
         actions: [
           TextButton(
             onPressed: _resetToDefault,
-            child: const Text('Reset'),
+            child: const Text('重置'),
           ),
           TextButton(
             onPressed: _isDirty ? _save : null,
@@ -1737,7 +1744,7 @@ class _SystemPromptEditorState extends State<_SystemPromptEditor> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _isCustom ? 'Custom prompt' : 'Default prompt',
+                    _isCustom ? '自定义提示词' : '默认提示词',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: NavixTheme.textSecondary,
                         ),

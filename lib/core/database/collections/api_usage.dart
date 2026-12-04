@@ -31,22 +31,7 @@ class ApiUsage {
       ..model = model
       ..inputTokens = inputTokens
       ..outputTokens = outputTokens
-      ..estimatedCostUsd = _calculateCost(model, inputTokens, outputTokens);
-  }
-
-  /// Calculate cost based on model pricing
-  static double _calculateCost(String model, int inputTokens, int outputTokens) {
-    // Pricing per 1K tokens (as of spec date)
-    const pricing = {
-      'claude-sonnet-4-20250514': {'input': 0.003, 'output': 0.015},
-      'claude-haiku-4-20250514': {'input': 0.00025, 'output': 0.00125},
-    };
-
-    final modelPricing = pricing[model] ?? pricing['claude-sonnet-4-20250514']!;
-    final inputCost = (inputTokens / 1000) * modelPricing['input']!;
-    final outputCost = (outputTokens / 1000) * modelPricing['output']!;
-
-    return inputCost + outputCost;
+      ..estimatedCostUsd = 0;
   }
 }
 

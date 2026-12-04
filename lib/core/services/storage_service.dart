@@ -14,8 +14,9 @@ class StorageService {
   );
 
   // Keys
-  static const _keyApiKey = 'claude_api_key';
-  static const _keyApiProvider = 'cloud_api_provider';
+  static const _keyApiKey = 'cloud_api_key';
+  // One-time migration for keys saved by pre-OpenAI-compatible releases.
+  static const _legacyApiKey = 'claude_api_key';
   static const _keyApiBaseUrl = 'cloud_api_base_url';
   static const _keyApiModel = 'cloud_api_model';
   static const _keyGoogleRefreshToken = 'google_refresh_token';
@@ -41,30 +42,36 @@ class StorageService {
 
   /// Get stored API key
   Future<String?> getApiKey() async {
-    return await _storage.read(key: _keyApiKey);
+    final current = await _storage.read(key: _keyApiKey);
+    if (current != null) return current;
+    final legacy = await _storage.read(key: _legacyApiKey);
+    if (legacy != null) {
+      await _storage.write(key: _keyApiKey, value: legacy);
+      await _storage.delete(key: _legacyApiKey);
+    }
+    return legacy;
   }
 
   /// Check if API key is stored
   Future<bool> hasApiKey() async {
-    return await _storage.containsKey(key: _keyApiKey);
+    if (await _storage.containsKey(key: _keyApiKey)) return true;
+    return await getApiKey() != null;
   }
 
   /// Delete API key
   Future<void> deleteApiKey() async {
     await _storage.delete(key: _keyApiKey);
+    await _storage.delete(key: _legacyApiKey);
   }
 
   Future<void> setCloudApiConfig(
-      {required String provider,
-      required String baseUrl,
+      {required String baseUrl,
       required String model}) async {
-    await _storage.write(key: _keyApiProvider, value: provider);
     await _storage.write(key: _keyApiBaseUrl, value: baseUrl);
     await _storage.write(key: _keyApiModel, value: model);
   }
 
   Future<Map<String, String>> getCloudApiConfig() async => {
-        'provider': await _storage.read(key: _keyApiProvider) ?? 'anthropic',
         'baseUrl': await _storage.read(key: _keyApiBaseUrl) ??
             'https://api.openai.com/v1',
         'model': await _storage.read(key: _keyApiModel) ?? '',
@@ -92,23 +99,23 @@ class StorageService {
 
   // Cost limit methods
 
-  /// Set daily cost limit
+  /// Set daily token limit compatibility value.
   Future<void> setDailyLimit(double limit) async {
     await _storage.write(key: _keyDailyLimit, value: limit.toString());
   }
 
-  /// Get daily cost limit (default: 0.50)
+  /// Get daily token limit compatibility value (default: 0.50).
   Future<double> getDailyLimit() async {
     final value = await _storage.read(key: _keyDailyLimit);
     return value != null ? double.tryParse(value) ?? 0.50 : 0.50;
   }
 
-  /// Set monthly cost limit
+  /// Set monthly token limit compatibility value.
   Future<void> setMonthlyLimit(double limit) async {
     await _storage.write(key: _keyMonthlyLimit, value: limit.toString());
   }
 
-  /// Get monthly cost limit (default: 10.00)
+  /// Get monthly token limit compatibility value (default: 10.00).
   Future<double> getMonthlyLimit() async {
     final value = await _storage.read(key: _keyMonthlyLimit);
     return value != null ? double.tryParse(value) ?? 10.00 : 10.00;
@@ -127,15 +134,18 @@ class StorageService {
 
   // Model preference methods
 
-  /// Set preferred model ('auto', 'sonnet', 'haiku')
+  /// Set a selected imported GGUF model, or an empty string for cloud mode.
   Future<void> setPreferredModel(String model) async {
     await _storage.write(key: _keyPreferredModel, value: model);
   }
 
-  /// Get preferred model (default: 'auto')
+  /// Get selected imported GGUF model (empty means use configured cloud API).
   Future<String> getPreferredModel() async {
     final value = await _storage.read(key: _keyPreferredModel);
-    return value ?? 'auto';
+    if (value == null || value.isEmpty) {
+      return '';
+    }
+    return value;
   }
 
   // Token limit methods

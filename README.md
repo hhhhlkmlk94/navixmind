@@ -1,8 +1,8 @@
 # NavixMind
 
-**A high-agency AI console agent for Android with local code execution and fully offline inference.**
+**一款适用于 Android 的 AI 助手，支持本地代码执行和设备端推理。**
 
-NavixMind embeds a Python 3.10 runtime directly inside the APK, enabling iterative, multi-step tasks that cloud-based AI apps cannot perform. Process files, execute logic, and automate workflows — all on-device. With on-device LLM support via MLC, NavixMind can operate entirely offline — no API key, no internet connection required.
+NavixMind 将 Python 3.10 运行时嵌入 APK，可完成多步骤任务、处理文件并自动执行工作流。云端可配置 OpenAI 兼容 API；本地推理支持导入 GGUF 模型，具体兼容性取决于设备和模型。
 
 ## Why NavixMind?
 
@@ -11,7 +11,7 @@ Current mobile AI apps run on a "remote runtime" model. They're great for chat, 
 - **Local file manipulation** — without uploading to cloud sandboxes
 - **Multi-step workflows** — combining multiple tools in sequence
 
-NavixMind fixes this by running Python locally via [Chaquopy](https://chaquo.com/chaquopy/), with Claude AI orchestrating the logic.
+NavixMind 使用 [Chaquopy](https://chaquo.com/chaquopy/) 在本机运行 Python，并由配置的 OpenAI 兼容模型或导入的本地模型协助执行任务。
 
 ### Example Use Cases
 
@@ -31,12 +31,12 @@ NavixMind fixes this by running Python locally via [Chaquopy](https://chaquo.com
 │                     Kotlin Bridge                              │
 │            (MethodChannel / EventChannel)                      │
 ├──────────────┬───────────────────────────────────────────────┤
-│  MLC LLM     │           Python 3.10 (Chaquopy)               │
+│ llama.cpp   │           Python 3.10 (Chaquopy)               │
 │  Engine      │  ┌─────────────┐ ┌──────────┐ ┌───────────┐  │
 │  (On-Device) │  │ ReAct Agent │ │  Tools   │ │ Libraries │  │
-│  ┌─────────┐ │  │ Claude API  │ │ (Web,    │ │ (requests,│  │
-│  │ Qwen2.5 │◄├──┤   — or —   │ │  PDF,    │ │  pypdf,   │  │
-│  │ Coder   │ │  │ Local LLM  │ │  FFmpeg) │ │  pandas)  │  │
+│  ┌─────────┐ │  │ OpenAI API  │ │ (Web,    │ │ (requests,│  │
+│  │ llama   │◄├──┤   — or —   │ │  PDF,    │ │  pypdf,   │  │
+│  │ .cpp    │ │  │ Local LLM  │ │  FFmpeg) │ │  pandas)  │  │
 │  └─────────┘ │  └─────────────┘ └──────────┘ └───────────┘  │
 ├──────────────┴───────────────────────────────────────────────┤
 │                   Native Tools (Flutter)                       │
@@ -46,7 +46,7 @@ NavixMind fixes this by running Python locally via [Chaquopy](https://chaquo.com
 
 **Key design decisions:**
 - **Python runs inside the APK** — no server, no cloud dependency
-- **Dual inference paths** — Claude API (cloud) or MLC LLM (on-device), user's choice
+- **Dual inference paths** — OpenAI-compatible API (cloud) or imported GGUF (on-device), user's choice
 - **Native tools for performance** — FFmpeg runs on Flutter side
 - **JSON-RPC bridge** — clean separation between Python logic and native execution
 - **ReAct agent loop** — model reasons, acts, observes, repeats (works with both cloud and local models)
@@ -59,8 +59,8 @@ The same architecture could work on iOS with slightly alternative approaches for
 
 ## Features
 
-- **Fully Offline AI** — run Qwen2.5-Coder models (0.5B/1.5B/3B) on-device via MLC LLM, no internet required
-- **Cloud AI** — use Claude or configure an OpenAI-compatible API endpoint and model
+- **Local AI** — import a GGUF model and run it on-device through llama.cpp
+- **Cloud AI** — configure an OpenAI-compatible API endpoint and model ID
 - **Interactive HTML & Games** — create fullscreen mobile-optimized games, apps, and animations with touch controls
 - **Image Manipulation** — concat, overlay, resize, adjust, crop, grayscale, blur via image_compose
 - **Video/Audio Processing** — crop, resize, extract audio, convert formats, adjust volume (FFmpeg)
@@ -69,68 +69,39 @@ The same architecture could work on iOS with slightly alternative approaches for
 - **Google Services** — Calendar and Gmail integration (optional)
 - **Data Analysis** — pandas and matplotlib for data processing and visualization
 - **Self-Improvement** — the agent can analyze successful workflows and update its own system prompt to handle similar requests better next time (opt-in, updates prompt file only — not the app binary)
-- **Your Choice** — configure a Claude/OpenAI-compatible API, or use offline models with zero cloud dependency
+- **Your Choice** — configure an OpenAI-compatible API, or import a local GGUF model
 
 ## On-Device LLM (Offline Mode)
 
-NavixMind can run entirely offline using on-device language models powered by [MLC LLM](https://llm.mlc.ai/). No API key, no internet connection — the model runs directly on your phone's GPU.
+NavixMind supports importing GGUF language models for on-device inference through llama.cpp. Import and model compatibility depend on the device and model; model downloads are not included in the app.
 
-### Available Models
+### Model Compatibility
 
-| Model | Size | RAM Required | Best For |
-|-------|------|-------------|----------|
-| Qwen2.5-Coder-0.5B | ~400MB | 2GB+ | Quick tasks, low-end devices |
-| Qwen2.5-Coder-1.5B | ~1GB | 4GB+ | Balanced speed and quality |
-| Qwen2.5-Coder-3B | ~2GB | 6GB+ | Best coding quality |
-| Ministral-3B | ~2GB | 6GB+ | Best general quality, tool-use capable |
-| Qwen3-4B | ~2.5GB | 6GB+ | Extended thinking, strongest offline model |
-
-Models are quantized to `q4f16_0` (4-bit weights, 16-bit activations) for efficient mobile inference.
+No model catalog is bundled. Users choose and import a GGUF file; supported architecture, quantization, memory needs and performance depend on the selected model and device.
 
 ### How It Works
 
-1. **Download once** — select a model in Settings, it downloads from HuggingFace (with resume support)
-2. **Load on demand** — model loads into GPU memory when you send a message (~10-30s first load)
-3. **Full tool support** — the ReAct agent loop works identically to cloud mode: the model can call Python, FFmpeg, OCR, and all other tools
-4. **Malformed JSON repair** — small models sometimes produce incomplete JSON in tool calls; the agent automatically repairs missing closing braces
+1. Import a user-provided GGUF file in Settings.
+2. Load the selected model when needed; load time and performance vary by model and device.
+3. Local inference uses the shared ReAct loop and tool bridge, subject to the selected model's capabilities.
 
 ### Architecture (Offline Path)
 
-```
-User message
-    │
-    ▼
-Flutter (LocalLLMService)
-    │
-    ├──► Kotlin (MLCInferenceChannel)
-    │        │
-    │        ▼
-    │    MLC LLM Engine (GPU)
-    │        │
-    │        ▼
-    │    OpenAI-format response
-    │        │
-    ▼        ▼
-Python Agent (ReAct loop)
-    │
-    ├──► Tool calls (python_execute, ffmpeg_process, etc.)
-    │        │
-    │        ▼
-    │    Native Tool Executor (Flutter)
-    │        │
-    ▼        ▼
-    Response to user
+```text
+User message → Flutter LocalLLMService → native llama.cpp inference
+             → normalized model response → Python ReAct loop
+             → tool bridge → response to user
 ```
 
-The on-device model generates OpenAI-compatible responses which the Python agent converts to Claude-compatible format, allowing the same ReAct tool-use loop to work with both cloud and local models.
+Local model responses are normalized for the shared ReAct tool-use loop.
 
 ## Getting Started
 
 ### Prerequisites
 
 - Android device (API 24+) — iOS support is possible in the future
-- **Cloud mode:** Claude API key or credentials for an OpenAI-compatible endpoint
-- **Offline mode:** No API key or internet needed — import a GGUF model from Settings
+- **Cloud mode:** API key (if required) and model ID for an OpenAI-compatible endpoint
+- **Local mode:** Import a GGUF model from Settings. Model downloads are not included, and device compatibility varies.
 
 ### Installation
 
@@ -166,7 +137,7 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 1. Launch NavixMind
 2. Accept Terms of Service and Privacy Policy
 3. Choose your AI mode:
-   - **Cloud mode:** Configure Claude or an OpenAI-compatible API in Settings
+   - **Cloud mode:** Configure an OpenAI-compatible API in Settings
    - **Offline mode:** Import a GGUF file from Settings
 4. Start chatting!
 
@@ -176,13 +147,13 @@ Access Settings (gear icon) to configure:
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| AI Mode | Cloud (Claude API) or Offline (on-device) | Cloud |
-| Preferred Model | Claude model (auto/opus/sonnet/haiku) | auto |
+| AI Mode | OpenAI-compatible cloud API or imported local model | Cloud |
+| OpenAI-compatible model ID | User-configured model ID | — |
 | On-Device Model | Imported GGUF file | — |
 | Tool Timeout | Max seconds per tool execution | 30s |
 | Max Steps | Reasoning steps before stopping | 50 |
 | Max Tool Calls | Tool executions per query | 50 |
-| Daily Token Limit | Cost control (cloud mode only) | 100,000 |
+| Daily Token Limit | Token-use control | 100,000 |
 
 ## Project Structure
 
@@ -192,7 +163,7 @@ navixmind/
 │   ├── app/                  # App setup, theme, routes
 │   ├── core/
 │   │   ├── bridge/           # Python↔Flutter JSON-RPC bridge
-│   │   ├── models/           # Model registry (on-device LLM catalog)
+│   │   ├── models/           # Registry of user-imported on-device models
 │   │   └── services/         # LocalLLMService, NativeToolExecutor, StorageService
 │   └── features/             # UI screens (chat, settings, legal)
 ├── python/                    # Python agent code
@@ -211,8 +182,8 @@ navixmind/
 |-------|------------|
 | UI | Flutter 3.x |
 | Python Runtime | Chaquopy |
-| Cloud AI | Claude (Anthropic) or OpenAI-compatible API |
-| On-Device AI | llama.cpp GGUF, Hexagon NPU / OpenCL GPU / CPU fallback |
+| Cloud AI | OpenAI-compatible API |
+| On-Device AI | Imported GGUF through llama.cpp (hardware support varies) |
 | Video/Audio | FFmpeg Kit |
 | Database | Isar |
 | Secure Storage | Flutter Secure Storage |

@@ -42,8 +42,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   List<String> _attachedFiles = [];
   bool _isGoogleConnected = false;
   bool _showQuickActions = true;
-  bool _awaitingApiKey = false;
-  bool _hasApiKey = false;
   bool _selfImproveEnabled = false;
   double _lastKeyboardHeight = 0;
   bool _pendingMetricsCheck = false;
@@ -91,9 +89,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Future<void> _checkApiKey() async {
     final hasKey = await StorageService.instance.hasApiKey();
     final cloudConfig = await StorageService.instance.getCloudApiConfig();
-    final hasCompatibleApi = cloudConfig['provider'] == 'openai_compatible' &&
+    final hasCompatibleApi =
         (cloudConfig['baseUrl']?.isNotEmpty ?? false) &&
-        (cloudConfig['model']?.isNotEmpty ?? false);
+            (cloudConfig['model']?.isNotEmpty ?? false);
 
     // Check if an offline model is selected and downloaded
     final preferredModel = await StorageService.instance.getPreferredModel();
@@ -104,9 +102,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             ModelAvailability.ready;
 
     setState(() {
-      _hasApiKey = hasKey || hasCompatibleApi;
-      if (!hasKey && !hasCompatibleApi && !offlineReady) {
-        _awaitingApiKey = true;
+      if (!hasCompatibleApi && !offlineReady) {
         _messages.add(ChatMessage(
           role: MessageRole.system,
           content: '欢迎使用 NavixMind！请在设置中配置云端 API，或选择本地模型后开始聊天。',
@@ -115,8 +111,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       }
     });
 
-    // If we have an API key, send it to Python when bridge is ready
-    if (hasKey) {
+    // Send endpoint/model and optional key to Python when bridge is ready.
+    if (hasKey || hasCompatibleApi) {
       _sendStoredApiKeyToPython();
     }
   }
@@ -144,6 +140,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _doSendApiKey() async {
+    final cloudConfig = await StorageService.instance.getCloudApiConfig();
+    try {
+      await PythonBridge.instance.setCloudApiConfig(cloudConfig);
+    } catch (e) {
+      debugPrint('Failed to send cloud API config to Python: $e');
+    }
     final apiKey = await StorageService.instance.getApiKey();
     if (apiKey != null) {
       try {
@@ -162,42 +164,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         debugPrint('Failed to send Mentiora key to Python: $e');
       }
     }
-  }
-
-  Future<void> _handleApiKeyInput(String input) async {
-    final key = input.trim();
-    _inputController.clear();
-
-    // API key formats vary across compatible providers.
-    if (key.isEmpty) {
-      setState(() {
-        _messages.add(ChatMessage(
-          role: MessageRole.system,
-          content:
-              'API key cannot be empty. Enter your provider key and try again.',
-          timestamp: DateTime.now(),
-        ));
-      });
-      _scrollToBottom();
-      return;
-    }
-
-    // Save the API key
-    await StorageService.instance.setApiKey(key);
-
-    setState(() {
-      _awaitingApiKey = false;
-      _hasApiKey = true;
-      _messages.add(ChatMessage(
-        role: MessageRole.system,
-        content: 'API Key 已保存，现在可以开始聊天。',
-        timestamp: DateTime.now(),
-      ));
-    });
-    _scrollToBottom();
-
-    // Send the API key to Python bridge
-    await PythonBridge.instance.setApiKey(key);
   }
 
   void _listenToConnectivity() {
@@ -382,12 +348,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     final text = _inputController.text.trim();
     if (text.isEmpty && _attachedFiles.isEmpty) return;
 
-    // Handle API key input
-    if (_awaitingApiKey) {
-      await _handleApiKeyInput(text);
-      return;
-    }
-
     // Add user message
     setState(() {
       _messages.add(ChatMessage(
@@ -419,7 +379,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         setState(() {
           _messages.add(ChatMessage(
             role: MessageRole.system,
-            content: '⏳ Message queued. Will send when online.',
+            content: '⏳ 消息已加入队列，联网后将自动发送。',
             timestamp: DateTime.now(),
           ));
           _attachedFiles = [];
@@ -477,7 +437,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         setState(() {
           _messages.add(ChatMessage(
             role: MessageRole.error,
-            content: response.error?.message ?? 'Unknown error',
+            content: response.error?.message ?? '未知错误',
             timestamp: DateTime.now(),
           ));
         });
@@ -487,7 +447,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         setState(() {
           _messages.add(ChatMessage(
             role: MessageRole.error,
-            content: 'Unexpected response from agent',
+            content: '智能体返回了意外响应',
             timestamp: DateTime.now(),
           ));
         });
@@ -543,7 +503,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         setState(() {
           _messages.add(ChatMessage(
             role: MessageRole.system,
-            content: 'No conversation to analyze.',
+            content: '没有可供分析的对话。',
             timestamp: DateTime.now(),
           ));
         });
@@ -569,7 +529,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             _messages.add(ChatMessage(
               role: MessageRole.system,
               content:
-                  'System prompt improved and saved. It will be used for future queries.',
+                  '系统提示词已优化并保存，后续查询将使用新提示词。',
               timestamp: DateTime.now(),
             ));
           });
@@ -577,17 +537,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           setState(() {
             _messages.add(ChatMessage(
               role: MessageRole.system,
-              content: 'Self-improve returned no changes.',
+              content: '自动优化未返回更改。',
               timestamp: DateTime.now(),
             ));
           });
         }
       } else {
-        final errorMsg = response.error?.message ?? 'Unknown error';
+        final errorMsg = response.error?.message ?? '未知错误';
         setState(() {
           _messages.add(ChatMessage(
             role: MessageRole.error,
-            content: 'Self-improve failed: $errorMsg',
+            content: '自动优化失败：$errorMsg',
             timestamp: DateTime.now(),
           ));
         });
@@ -597,7 +557,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       setState(() {
         _messages.add(ChatMessage(
           role: MessageRole.error,
-          content: 'Self-improve error: $e',
+          content: '自动优化出错：$e',
           timestamp: DateTime.now(),
         ));
       });
@@ -625,71 +585,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   void _openMenu() async {
-    final wasAwaitingApiKey = _awaitingApiKey;
     await Navigator.pushNamed(context, '/settings');
+
+    // Settings may have changed the endpoint, model ID, or optional API key.
+    final currentConfig = await StorageService.instance.getCloudApiConfig();
+    await PythonBridge.instance.setCloudApiConfig(currentConfig);
+    final currentKey = await StorageService.instance.getApiKey();
+    if (currentKey != null) {
+      await PythonBridge.instance.setApiKey(currentKey);
+    }
 
     // Reload self-improve setting (may have changed in Settings)
     _loadSelfImproveSetting();
-
-    // Check if API key was saved or offline model selected while in Settings
-    if (wasAwaitingApiKey && mounted) {
-      final hasKey = await StorageService.instance.hasApiKey();
-      final cloudConfig = await StorageService.instance.getCloudApiConfig();
-      final hasCompatibleApi = cloudConfig['provider'] == 'openai_compatible' &&
-          (cloudConfig['baseUrl']?.isNotEmpty ?? false) &&
-          (cloudConfig['model']?.isNotEmpty ?? false);
-      if (hasKey) {
-        final apiKey = await StorageService.instance.getApiKey();
-        if (apiKey != null) {
-          setState(() {
-            _awaitingApiKey = false;
-            _hasApiKey = true;
-            _messages.add(ChatMessage(
-              role: MessageRole.system,
-              content: 'API Key 已保存，现在可以开始聊天。',
-              timestamp: DateTime.now(),
-            ));
-          });
-          _scrollToBottom();
-
-          // Send the API key to Python bridge
-          await PythonBridge.instance.setApiKey(apiKey);
-        }
-      } else if (hasCompatibleApi) {
-        setState(() {
-          _awaitingApiKey = false;
-          _hasApiKey = true;
-          _messages.add(ChatMessage(
-            role: MessageRole.system,
-            content: '云端 API 已配置，现在可以开始聊天。',
-            timestamp: DateTime.now(),
-          ));
-        });
-        _scrollToBottom();
-      } else {
-        // Check if an offline model was selected and downloaded
-        final preferredModel =
-            await StorageService.instance.getPreferredModel();
-        final modelInfo = ModelRegistry.getById(preferredModel);
-        final isOfflineSelected = modelInfo != null && modelInfo.isOffline;
-        final offlineReady = isOfflineSelected &&
-            LocalLLMService
-                    .instance.modelStates[preferredModel]?.availability ==
-                ModelAvailability.ready;
-        if (offlineReady) {
-          setState(() {
-            _awaitingApiKey = false;
-            _messages.add(ChatMessage(
-              role: MessageRole.system,
-              content:
-                  'Offline model selected! You can now start chatting with NavixMind.',
-              timestamp: DateTime.now(),
-            ));
-          });
-          _scrollToBottom();
-        }
-      }
-    }
   }
 
   void _connectGoogle() {
@@ -736,7 +643,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             ),
           ),
           onPressed: _openMenu,
-          tooltip: 'Menu',
+          tooltip: '菜单',
         ),
         actions: [
           if (_isProcessing)
@@ -752,7 +659,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             // Status banner
             if (_statusMessage != null || !isPythonReady)
               StatusBanner(
-                message: _statusMessage ?? 'Connecting...',
+                message: _statusMessage ?? '正在连接…',
                 isError: PythonBridge.instance.status == PythonStatus.error,
               ),
 
@@ -790,7 +697,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             InputBar(
               controller: _inputController,
               onSend: _sendMessage,
-              enabled: (isPythonReady || _awaitingApiKey) && !_isProcessing,
+              enabled: isPythonReady && !_isProcessing,
               isProcessing: _isProcessing,
               externalFiles: _externalFiles,
               onFilesSelected: (files) {

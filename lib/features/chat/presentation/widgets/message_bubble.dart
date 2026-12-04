@@ -24,7 +24,7 @@ class MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label: _accessibilityLabel,
-      hint: 'Long press to copy',
+      hint: '长按复制',
       excludeSemantics: true,
       child: GestureDetector(
         onLongPress: () => _showContextMenu(context),
@@ -163,21 +163,21 @@ class MessageBubble extends StatelessWidget {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(account != null
-                          ? 'Google account connected!'
-                          : 'Sign-in cancelled'),
+                          ? 'Google 账号已连接'
+                          : '已取消登录'),
                     ),
                   );
                 }
               } catch (e) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Sign-in failed: $e')),
+                    SnackBar(content: Text('登录失败：$e')),
                   );
                 }
               }
             },
             icon: const Icon(Icons.account_circle, size: 18),
-            label: const Text('Connect Google Account'),
+            label: const Text('连接 Google 账号'),
             style: ElevatedButton.styleFrom(
               backgroundColor: NavixTheme.primary,
               foregroundColor: Colors.white,
@@ -233,7 +233,7 @@ class MessageBubble extends StatelessWidget {
               } else {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('File not found: $fileName')),
+                    SnackBar(content: Text('找不到文件：$fileName')),
                   );
                 }
               }
@@ -337,12 +337,12 @@ class MessageBubble extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.copy),
-              title: const Text('Copy'),
+              title: const Text('复制'),
               onTap: () {
                 Clipboard.setData(ClipboardData(text: message.content));
                 Navigator.pop(modalContext);
                 scaffoldMessenger.showSnackBar(
-                  const SnackBar(content: Text('Copied to clipboard')),
+                  const SnackBar(content: Text('已复制到剪贴板')),
                 );
               },
             ),

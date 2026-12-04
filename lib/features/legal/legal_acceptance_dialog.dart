@@ -43,7 +43,7 @@ class LegalAcceptanceDialog {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'You must accept the Terms of Service and Privacy Policy to use NavixMind.',
+          '你必须接受《服务条款》和《隐私政策》才能使用 NavixMind。',
         ),
         duration: Duration(seconds: 3),
       ),
@@ -113,8 +113,8 @@ class _LegalDialogState extends State<_LegalDialog>
             labelColor: NavixTheme.primary,
             unselectedLabelColor: NavixTheme.textSecondary,
             tabs: const [
-              Tab(text: 'Terms of Service'),
-              Tab(text: 'Privacy Policy'),
+              Tab(text: '服务条款'),
+              Tab(text: '隐私政策'),
             ],
           ),
 
@@ -160,14 +160,14 @@ class _LegalDialogState extends State<_LegalDialog>
                 Expanded(
                   child: TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Decline'),
+                    child: const Text('拒绝'),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('I Accept'),
+                    child: const Text('我接受'),
                   ),
                 ),
               ],

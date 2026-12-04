@@ -53,13 +53,12 @@ def test_tool_results_are_sent_in_openai_tool_message_shape(monkeypatch):
     assert messages[2] == {"role": "tool", "tool_call_id": "call_1", "content": "1"}
 
 
-def test_cloud_config_selects_explicit_model_and_provider():
+def test_cloud_config_selects_explicit_model():
     from navixmind.agent import set_api_config, _api_config
 
-    set_api_config("openai_compatible", "https://gateway.example/v1/", "custom-model")
+    set_api_config("https://gateway.example/v1/", "custom-model")
     assert _api_config == {
-        "provider": "openai_compatible",
         "base_url": "https://gateway.example/v1",
         "model": "custom-model",
     }
-    set_api_config("anthropic", "", "")
+    set_api_config("", "")

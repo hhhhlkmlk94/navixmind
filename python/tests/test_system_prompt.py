@@ -234,9 +234,20 @@ class TestSystemPromptSyncWithDart(unittest.TestCase):
 
 
 class TestSelfImproveMetaPrompt(unittest.TestCase):
+    def setUp(self):
+        import navixmind.agent as agent_module
+        self.original_api_config = dict(agent_module._api_config)
+        agent_module.set_api_config("https://api.example/v1", "test-model")
+
+    def tearDown(self):
+        import navixmind.agent as agent_module
+        agent_module._api_config = self.original_api_config
+
     """Self-improve meta-prompt should include tool context."""
 
     def setUp(self):
+        import navixmind.agent as agent_module
+        agent_module.set_api_config("https://api.example/v1", "test-model")
         from unittest.mock import patch, MagicMock
         self.bridge_patcher = patch("navixmind.agent.get_bridge")
         self.mock_get_bridge = self.bridge_patcher.start()
@@ -272,7 +283,7 @@ class TestSelfImproveMetaPrompt(unittest.TestCase):
         # The meta-prompt (user message content) should mention tool names
         messages = captured_body.get("messages", [])
         self.assertTrue(len(messages) > 0)
-        meta_prompt_text = messages[0]["content"]
+        meta_prompt_text = messages[-1]["content"]
 
         for tool in TOOLS_SCHEMA:
             self.assertIn(
@@ -305,7 +316,7 @@ class TestSelfImproveMetaPrompt(unittest.TestCase):
             )
 
         messages = captured_body.get("messages", [])
-        meta_prompt_text = messages[0]["content"]
+        meta_prompt_text = messages[-1]["content"]
 
         # Should ask about tool misuse/failure
         self.assertIn("tools", meta_prompt_text.lower())
@@ -335,7 +346,7 @@ class TestSelfImproveMetaPrompt(unittest.TestCase):
             )
 
         messages = captured_body.get("messages", [])
-        meta_prompt_text = messages[0]["content"]
+        meta_prompt_text = messages[-1]["content"]
 
         # Should instruct not to remove tool names
         self.assertIn("tool name", meta_prompt_text.lower())
@@ -476,7 +487,7 @@ class TestStoredResponseNoCreatedFiles(unittest.TestCase):
         try:
             with patch('navixmind.agent.get_bridge') as mock_bridge, \
                  patch('navixmind.agent.get_session') as mock_session, \
-                 patch('navixmind.agent.ClaudeClient') as mock_client_class:
+                 patch('navixmind.agent.OpenAICompatibleClient') as mock_client_class:
 
                 mock_bridge.return_value = Mock()
                 mock_session_instance = Mock()

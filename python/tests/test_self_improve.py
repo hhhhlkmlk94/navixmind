@@ -12,6 +12,9 @@ class TestSelfImprove(unittest.TestCase):
 
     def setUp(self):
         """Set up mocks for bridge."""
+        import navixmind.agent as agent_module
+        self.original_api_config = dict(agent_module._api_config)
+        agent_module.set_api_config("https://api.example/v1", "test-model")
         self.bridge_patcher = patch("navixmind.agent.get_bridge")
         self.mock_get_bridge = self.bridge_patcher.start()
         self.mock_bridge = MagicMock()
@@ -19,17 +22,29 @@ class TestSelfImprove(unittest.TestCase):
 
     def tearDown(self):
         self.bridge_patcher.stop()
+        import navixmind.agent as agent_module
+        agent_module._api_config = self.original_api_config
 
-    def test_no_api_key_returns_error(self):
-        """Should return error when API key is empty."""
+    @patch("navixmind.agent.requests.post")
+    def test_no_api_key_is_allowed_for_keyless_endpoint(self, mock_post):
+        """Endpoints that do not require authentication may omit the API key."""
+        import navixmind.agent as agent_module
+        agent_module._api_key = None
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "choices": [{"message": {"content": "improved"}}],
+            "usage": {},
+        }
+        mock_post.return_value = mock_response
         result = self_improve(
             conversation=[{"role": "user", "content": "hi"}],
             current_prompt="test prompt",
             api_key="",
         )
 
-        self.assertTrue(result["error"])
-        self.assertIn("API key", result["message"])
+        self.assertEqual(result["improved_prompt"], "improved")
+        self.assertNotIn("Authorization", mock_post.call_args.kwargs["headers"])
 
     def test_empty_conversation_returns_error(self):
         """Should return error when conversation is empty."""
@@ -48,14 +63,8 @@ class TestSelfImprove(unittest.TestCase):
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "content": [
-                {"type": "thinking", "thinking": "Let me analyze..."},
-                {"type": "text", "text": "You are an improved assistant."},
-            ],
-            "usage": {
-                "input_tokens": 100,
-                "output_tokens": 50,
-            },
+            "choices": [{"message": {"content": "You are an improved assistant."}}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 50},
         }
         mock_post.return_value = mock_response
 
@@ -77,13 +86,8 @@ class TestSelfImprove(unittest.TestCase):
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "content": [
-                {"type": "thinking", "thinking": "Deep thought here..."},
-                {"type": "text", "text": "Part 1"},
-                {"type": "thinking", "thinking": "More thinking..."},
-                {"type": "text", "text": "Part 2"},
-            ],
-            "usage": {"input_tokens": 100, "output_tokens": 50},
+            "choices": [{"message": {"content": "Part 1\nPart 2"}}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 50},
         }
         mock_post.return_value = mock_response
 
@@ -216,8 +220,8 @@ class TestSelfImprove(unittest.TestCase):
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "content": [{"type": "text", "text": "improved"}],
-            "usage": {"input_tokens": 10, "output_tokens": 10},
+            "choices": [{"message": {"content": "improved"}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 10},
         }
         mock_post.return_value = mock_response
 
@@ -231,9 +235,8 @@ class TestSelfImprove(unittest.TestCase):
         body = call_kwargs.kwargs.get("json") or call_kwargs[1].get("json")
         timeout = call_kwargs.kwargs.get("timeout") or call_kwargs[1].get("timeout")
 
-        self.assertEqual(body["thinking"]["type"], "enabled")
-        self.assertEqual(body["thinking"]["budget_tokens"], 10000)
-        self.assertEqual(body["temperature"], 1)
+        self.assertEqual(body["model"], "test-model")
+        self.assertIn("messages", body)
         self.assertEqual(timeout, 180)
 
     @patch("navixmind.agent.requests.post")
@@ -242,8 +245,8 @@ class TestSelfImprove(unittest.TestCase):
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "content": [{"type": "text", "text": "   \n  \n  "}],
-            "usage": {"input_tokens": 10, "output_tokens": 5},
+            "choices": [{"message": {"content": "   \n  \n  "}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
         }
         mock_post.return_value = mock_response
 

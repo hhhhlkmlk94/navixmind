@@ -593,7 +593,7 @@ void main() {
 
   group('StorageService Mentiora API Key Edge cases', () {
     test('handles key that looks like a different storage key', () async {
-      const confusingKey = 'claude_api_key';
+      const confusingKey = 'cloud_api_key';
       when(() => mockStorage.write(
             key: 'mentiora_api_key',
             value: confusingKey,
@@ -604,7 +604,7 @@ void main() {
       await storageService.setMentioraApiKey(confusingKey);
       final result = await storageService.getMentioraApiKey();
 
-      // The value is stored under 'mentiora_api_key', not confused with the Claude key
+      // The value is stored under 'mentiora_api_key', not confused with the cloud API key
       expect(result, equals(confusingKey));
       verify(() => mockStorage.write(
             key: 'mentiora_api_key',
@@ -675,7 +675,7 @@ void main() {
 
       // Ensure it was NOT written under any other key
       verifyNever(() => mockStorage.write(
-            key: 'claude_api_key',
+            key: 'cloud_api_key',
             value: any(named: 'value'),
           ));
     });

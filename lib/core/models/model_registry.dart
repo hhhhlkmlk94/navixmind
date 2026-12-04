@@ -2,7 +2,7 @@
 ///
 /// Offline models are user-imported GGUF files loaded by llama.cpp.
 
-enum ModelProvider { cloud, offline }
+enum ModelProvider { offline }
 
 enum ModelAvailability { checking, ready, missing, error }
 
@@ -13,7 +13,6 @@ class ModelInfo {
   final ModelProvider provider;
   final String? filePath;
   final int? estimatedSizeBytes;
-  final String? apiModelId;
   final bool isResearchOnly;
   final String? licenseName;
 
@@ -24,13 +23,11 @@ class ModelInfo {
     required this.provider,
     this.filePath,
     this.estimatedSizeBytes,
-    this.apiModelId,
     this.isResearchOnly = false,
     this.licenseName,
   });
 
   bool get isOffline => provider == ModelProvider.offline;
-  bool get isCloud => provider == ModelProvider.cloud;
 }
 
 class OfflineModelState {
@@ -77,42 +74,6 @@ class ModelRegistry {
 
   static final Map<String, ModelInfo> _importedModels = {};
 
-  // -- Cloud models --
-
-  static const auto = ModelInfo(
-    id: 'auto',
-    displayName: 'Auto',
-    description: 'Opus by default, Haiku when budget is low',
-    provider: ModelProvider.cloud,
-    apiModelId: 'auto',
-  );
-
-  static const opus = ModelInfo(
-    id: 'opus',
-    displayName: 'Opus',
-    description: 'Best quality, highest cost',
-    provider: ModelProvider.cloud,
-    apiModelId: 'claude-opus-4-20250514',
-  );
-
-  static const sonnet = ModelInfo(
-    id: 'sonnet',
-    displayName: 'Sonnet',
-    description: 'Good quality, moderate cost',
-    provider: ModelProvider.cloud,
-    apiModelId: 'claude-sonnet-4-5-20250929',
-  );
-
-  static const haiku = ModelInfo(
-    id: 'haiku',
-    displayName: 'Haiku',
-    description: 'Faster, lower cost',
-    provider: ModelProvider.cloud,
-    apiModelId: 'claude-haiku-4-5-20251001',
-  );
-
-  static const cloudModels = [auto, opus, sonnet, haiku];
-
   // User-imported GGUF files. The registry intentionally has no built-in model
   // whitelist; llama.cpp determines architecture/backend compatibility at load.
   static List<ModelInfo> get offlineModels =>
@@ -127,7 +88,7 @@ class ModelRegistry {
 
   static void unregisterImported(String id) => _importedModels.remove(id);
 
-  static List<ModelInfo> get allModels => [...cloudModels, ...offlineModels];
+  static List<ModelInfo> get allModels => offlineModels;
 
   /// Look up a model by its ID. Returns `null` if not found.
   static ModelInfo? getById(String id) {

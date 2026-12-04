@@ -107,7 +107,7 @@ def _build_llm_input(messages: Any) -> Dict[str, Any]:
                 if isinstance(content, str):
                     prompt = content
                 elif isinstance(content, list):
-                    # Claude content blocks
+                    # normalized content blocks
                     for block in content:
                         if isinstance(block, dict) and block.get("type") == "text":
                             prompt = block.get("text", "")
@@ -127,7 +127,7 @@ def _build_llm_output(response: Any) -> Dict[str, Any]:
     if isinstance(response, dict):
         return response
     if isinstance(response, (list, tuple)):
-        # Claude content blocks — extract text
+        # normalized content blocks — extract text
         content = ""
         for block in response:
             if isinstance(block, dict) and block.get("type") == "text":
@@ -297,7 +297,7 @@ class QueryTrace:
                     "span_id": _uuid7(),
                     "name": "llm.call",
                     "model": model,
-                    "provider": "anthropic",
+                    "provider": "openai_compatible",
                     "input": messages,
                     "output": response,
                     "input_tokens": input_tokens,
@@ -409,7 +409,7 @@ class QueryTrace:
 
         if span_type == "llm":
             event["model"] = span.get("model", "unknown")
-            event["provider"] = span.get("provider", "anthropic")
+            event["provider"] = span.get("provider", "openai_compatible")
             event["usage"] = {
                 "prompt_tokens": span.get("input_tokens", 0),
                 "completion_tokens": span.get("output_tokens", 0),

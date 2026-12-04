@@ -50,7 +50,7 @@ class StatusBanner extends StatelessWidget {
           if (isError && onRetry != null)
             TextButton(
               onPressed: onRetry,
-              child: const Text('Retry'),
+              child: const Text('重试'),
             ),
         ],
       ),

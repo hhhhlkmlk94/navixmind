@@ -24,7 +24,7 @@ void main() {
     );
   }
 
-  group('MessageList Self Improve Button', () {
+  group('MessageList 优化提示词 Button', () {
     testWidgets('button not shown when selfImproveEnabled is false', (tester) async {
       await tester.pumpWidget(buildTestApp(
         messages: [
@@ -37,7 +37,7 @@ void main() {
         selfImproveEnabled: false,
       ));
 
-      expect(find.text('Self Improve'), findsNothing);
+      expect(find.text('优化提示词'), findsNothing);
     });
 
     testWidgets('button shown below assistant message when enabled', (tester) async {
@@ -52,7 +52,7 @@ void main() {
         selfImproveEnabled: true,
       ));
 
-      expect(find.text('Self Improve'), findsOneWidget);
+      expect(find.text('优化提示词'), findsOneWidget);
     });
 
     testWidgets('button NOT shown for user messages', (tester) async {
@@ -67,7 +67,7 @@ void main() {
         selfImproveEnabled: true,
       ));
 
-      expect(find.text('Self Improve'), findsNothing);
+      expect(find.text('优化提示词'), findsNothing);
     });
 
     testWidgets('button NOT shown for system messages', (tester) async {
@@ -82,7 +82,7 @@ void main() {
         selfImproveEnabled: true,
       ));
 
-      expect(find.text('Self Improve'), findsNothing);
+      expect(find.text('优化提示词'), findsNothing);
     });
 
     testWidgets('button NOT shown for error messages', (tester) async {
@@ -97,7 +97,7 @@ void main() {
         selfImproveEnabled: true,
       ));
 
-      expect(find.text('Self Improve'), findsNothing);
+      expect(find.text('优化提示词'), findsNothing);
     });
 
     testWidgets('button NOT shown when processing', (tester) async {
@@ -113,7 +113,7 @@ void main() {
         isProcessing: true,
       ));
 
-      expect(find.text('Self Improve'), findsNothing);
+      expect(find.text('优化提示词'), findsNothing);
     });
 
     testWidgets('multiple assistant messages show multiple buttons', (tester) async {
@@ -143,7 +143,7 @@ void main() {
         selfImproveEnabled: true,
       ));
 
-      expect(find.text('Self Improve'), findsNWidgets(2));
+      expect(find.text('优化提示词'), findsNWidgets(2));
     });
 
     testWidgets('tapping button calls onSelfImprove with correct index', (tester) async {
@@ -166,7 +166,7 @@ void main() {
         onSelfImprove: (index) => calledIndex = index,
       ));
 
-      await tester.tap(find.text('Self Improve'));
+      await tester.tap(find.text('优化提示词'));
       await tester.pump();
 
       expect(calledIndex, equals(1)); // The assistant message is at index 1
@@ -205,7 +205,7 @@ void main() {
       ));
 
       // Only 2 assistant messages should have buttons
-      expect(find.text('Self Improve'), findsNWidgets(2));
+      expect(find.text('优化提示词'), findsNWidgets(2));
     });
 
     testWidgets('button is a TextButton.icon', (tester) async {
@@ -221,7 +221,7 @@ void main() {
       ));
 
       // The button text should be present
-      expect(find.text('Self Improve'), findsOneWidget);
+      expect(find.text('优化提示词'), findsOneWidget);
       // And the icon character
       expect(find.text('✦'), findsOneWidget);
     });
@@ -232,7 +232,7 @@ void main() {
         selfImproveEnabled: true,
       ));
 
-      expect(find.text('Self Improve'), findsNothing);
+      expect(find.text('优化提示词'), findsNothing);
       expect(find.text('Start a conversation'), findsOneWidget);
     });
   });

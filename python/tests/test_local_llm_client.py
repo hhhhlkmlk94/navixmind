@@ -276,85 +276,14 @@ class TestLocalLLMClientCreateMessage:
             assert args_dict['max_tokens'] == 2048
 
 
-class TestSelectModelOffline:
-    """Tests for _select_model with offline model preferences."""
+class TestConfiguredModel:
+    def test_configured_cloud_model_is_preserved(self):
+        from navixmind.agent import configured_model_for_context
+        assert configured_model_for_context({'model': 'vendor/custom-model'}) == 'vendor/custom-model'
 
-    def test_qwen_model_returns_as_is(self):
-        from navixmind.agent import _select_model
-
-        model, reason = _select_model("test query", {
-            "preferred_model": "qwen2.5-coder-0.5b",
-            "offline_model_info": {"id": "qwen2.5-coder-0.5b"},
-        })
-        assert model == "qwen2.5-coder-0.5b"
-        assert "offline" in reason.lower()
-
-    def test_qwen_15b_model_returns_as_is(self):
-        from navixmind.agent import _select_model
-
-        model, reason = _select_model("test query", {
-            "preferred_model": "qwen2.5-coder-1.5b",
-            "offline_model_info": {"id": "qwen2.5-coder-1.5b"},
-        })
-        assert model == "qwen2.5-coder-1.5b"
-
-    def test_qwen_3b_model_returns_as_is(self):
-        from navixmind.agent import _select_model
-
-        model, reason = _select_model("test query", {
-            "preferred_model": "qwen2.5-coder-3b",
-            "offline_model_info": {"id": "qwen2.5-coder-3b"},
-        })
-        assert model == "qwen2.5-coder-3b"
-
-    def test_ministral_model_returns_as_is(self):
-        from navixmind.agent import _select_model
-
-        model, reason = _select_model("test query", {
-            "preferred_model": "ministral-3-3b",
-            "offline_model_info": {"id": "ministral-3-3b"},
-        })
-        assert model == "ministral-3-3b"
-        assert "offline" in reason.lower()
-
-    def test_qwen3_4b_model_returns_as_is(self):
-        from navixmind.agent import _select_model
-
-        model, reason = _select_model("test query", {
-            "preferred_model": "qwen3-4b",
-            "offline_model_info": {"id": "qwen3-4b"},
-        })
-        assert model == "qwen3-4b"
-        assert "offline" in reason.lower()
-
-    def test_offline_overrides_cost_threshold(self):
-        """Offline model should be selected even when cost budget is high."""
-        from navixmind.agent import _select_model
-
-        model, _ = _select_model("test", {
-            "preferred_model": "qwen2.5-coder-0.5b",
-            "offline_model_info": {"id": "qwen2.5-coder-0.5b"},
-            "cost_percent_used": 95,
-        })
-        assert model == "qwen2.5-coder-0.5b"
-
-    def test_non_offline_falls_through(self):
-        """Non-offline model should use normal selection logic."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("analyze this data", {"preferred_model": "auto"})
-        # "analyze" is a complex pattern, should use default model
-        assert model == DEFAULT_MODEL
-
-    def test_offline_detection_uses_context_not_name(self):
-        """Offline detection should use offline_model_info, not model name prefix."""
-        from navixmind.agent import _select_model
-
-        # A model name starting with 'qwen' but without offline_model_info
-        # should NOT be treated as offline
-        model, _ = _select_model("test", {"preferred_model": "qwen-fake-cloud"})
-        # Without offline_model_info, it falls through to normal selection
-        assert model != "qwen-fake-cloud"
+    def test_missing_cloud_model_is_empty(self):
+        from navixmind.agent import configured_model_for_context
+        assert configured_model_for_context({'model': ''}) == ''
 
 
 class TestProcessQueryOffline:
@@ -363,6 +292,9 @@ class TestProcessQueryOffline:
     def test_offline_model_no_api_key_allowed(self):
         """Process query should work without API key when offline model selected."""
         from navixmind.agent import process_query
+        import navixmind.agent as agent_module
+        original_config = dict(agent_module._api_config)
+        agent_module.set_api_config('https://api.example/v1', '')
 
         with patch('navixmind.agent.get_api_key', return_value=None), \
              patch('navixmind.agent.get_bridge') as mock_bridge_fn, \
@@ -396,6 +328,9 @@ class TestProcessQueryOffline:
     def test_no_api_key_no_offline_model_returns_error(self):
         """Without API key and without offline model, should return error."""
         from navixmind.agent import process_query
+        import navixmind.agent as agent_module
+        original_config = dict(agent_module._api_config)
+        agent_module.set_api_config('https://api.example/v1', '')
 
         with patch('navixmind.agent.get_api_key', return_value=None), \
              patch('navixmind.agent.get_bridge') as mock_bridge_fn, \
@@ -412,7 +347,8 @@ class TestProcessQueryOffline:
             )
 
         assert result.get("error") is True
-        assert "API key" in result.get("content", "")
+        assert "model ID" in result.get("content", "")
+        agent_module._api_config = original_config
 
     def test_offline_model_uses_simplified_system_prompt(self):
         """Offline models should use OFFLINE_SYSTEM_PROMPT."""
@@ -499,12 +435,6 @@ class TestOfflineSystemPrompt:
 
         assert "Always call a tool" in OFFLINE_SYSTEM_PROMPT
         assert "Never" in OFFLINE_SYSTEM_PROMPT
-
-
-class TestOfflineMaxTokens:
-    def test_user_imported_models_are_not_keyed_by_catalog_names(self):
-        from navixmind.agent import OFFLINE_MAX_TOKENS
-        assert OFFLINE_MAX_TOKENS.get('user-imported.gguf') is None
 
 
 class TestOfflineToolsSchema:

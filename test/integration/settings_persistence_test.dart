@@ -233,13 +233,13 @@ void main() {
 
       await isar.writeTxn(() async {
         await isar.settings.put(Setting()
-          ..key = 'anthropic_api_key'
+          ..key = 'cloud_api_key'
           ..value = apiKey);
       });
 
       final loaded = await isar.settings
           .filter()
-          .keyEqualTo('anthropic_api_key')
+          .keyEqualTo('cloud_api_key')
           .findFirst();
 
       expect(loaded!.value, equals(apiKey));
@@ -249,14 +249,14 @@ void main() {
       // Initial key
       await isar.writeTxn(() async {
         await isar.settings.put(Setting()
-          ..key = 'anthropic_api_key'
+          ..key = 'cloud_api_key'
           ..value = 'old-key');
       });
 
       // Get and update
       final existing = await isar.settings
           .filter()
-          .keyEqualTo('anthropic_api_key')
+          .keyEqualTo('cloud_api_key')
           .findFirst();
 
       await isar.writeTxn(() async {
@@ -266,7 +266,7 @@ void main() {
 
       final updated = await isar.settings
           .filter()
-          .keyEqualTo('anthropic_api_key')
+          .keyEqualTo('cloud_api_key')
           .findFirst();
 
       expect(updated!.value, equals('new-key'));
@@ -275,17 +275,17 @@ void main() {
     test('removes API key', () async {
       await isar.writeTxn(() async {
         await isar.settings.put(Setting()
-          ..key = 'anthropic_api_key'
+          ..key = 'cloud_api_key'
           ..value = 'to-delete');
       });
 
       await isar.writeTxn(() async {
-        await isar.settings.filter().keyEqualTo('anthropic_api_key').deleteAll();
+        await isar.settings.filter().keyEqualTo('cloud_api_key').deleteAll();
       });
 
       final deleted = await isar.settings
           .filter()
-          .keyEqualTo('anthropic_api_key')
+          .keyEqualTo('cloud_api_key')
           .findFirst();
 
       expect(deleted, isNull);
@@ -345,7 +345,7 @@ void main() {
       await isar.writeTxn(() async {
         await isar.settings.put(Setting()
           ..key = 'preferred_model'
-          ..value = 'claude-3-sonnet');
+          ..value = 'provider/model-standard');
       });
 
       final model = await isar.settings
@@ -353,7 +353,7 @@ void main() {
           .keyEqualTo('preferred_model')
           .findFirst();
 
-      expect(model!.value, equals('claude-3-sonnet'));
+      expect(model!.value, equals('provider/model-standard'));
     });
 
     test('stores notification preferences', () async {

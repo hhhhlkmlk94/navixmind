@@ -31,7 +31,7 @@ void main() {
     storageService = TestableSelfImproveStorage(mockStorage);
   });
 
-  group('StorageService Self Improve', () {
+  group('StorageService 优化提示词', () {
     group('isSelfImproveEnabled', () {
       test('defaults to false when no value stored', () async {
         when(() => mockStorage.read(key: 'self_improve_enabled'))

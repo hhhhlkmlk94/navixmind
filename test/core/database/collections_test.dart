@@ -978,19 +978,19 @@ void main() {
     group('record usage', () {
       test('creates API usage record', () {
         final usage = ApiUsage.create(
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 1000,
           outputTokens: 500,
         );
 
-        expect(usage.model, equals('claude-sonnet-4-20250514'));
+        expect(usage.model, equals('provider/model-standard'));
         expect(usage.inputTokens, equals(1000));
         expect(usage.outputTokens, equals(500));
       });
 
       test('normalizes date to day granularity', () {
         final usage = ApiUsage.create(
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 100,
           outputTokens: 50,
         );
@@ -1001,17 +1001,14 @@ void main() {
         expect(usage.date.millisecond, equals(0));
       });
 
-      test('calculates cost automatically', () {
+      test('does not estimate provider-specific cost automatically', () {
         final usage = ApiUsage.create(
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 1000,
           outputTokens: 500,
         );
 
-        // Input: 1000 tokens at $0.003/1K = $0.003
-        // Output: 500 tokens at $0.015/1K = $0.0075
-        // Total: $0.0105
-        expect(usage.estimatedCostUsd, closeTo(0.0105, 0.0001));
+        expect(usage.estimatedCostUsd, equals(0));
       });
     });
 
@@ -1114,51 +1111,9 @@ void main() {
       });
     });
 
-    group('cost calculation', () {
-      test('sonnet pricing is correct', () {
-        final cost = _calculateCost('claude-sonnet-4-20250514', 1000, 1000);
-        // Input: 1000 * $0.003/1K = $0.003
-        // Output: 1000 * $0.015/1K = $0.015
-        // Total: $0.018
-        expect(cost, closeTo(0.018, 0.0001));
-      });
-
-      test('haiku pricing is correct', () {
-        final cost = _calculateCost('claude-haiku-4-20250514', 1000, 1000);
-        // Input: 1000 * $0.00025/1K = $0.00025
-        // Output: 1000 * $0.00125/1K = $0.00125
-        // Total: $0.0015
-        expect(cost, closeTo(0.0015, 0.0001));
-      });
-
-      test('unknown model defaults to sonnet pricing', () {
-        final unknownCost = _calculateCost('unknown-model', 1000, 500);
-        final sonnetCost = _calculateCost('claude-sonnet-4-20250514', 1000, 500);
-
-        expect(unknownCost, equals(sonnetCost));
-      });
-
-      test('output tokens cost more than input', () {
-        final inputOnlyCost = _calculateCost('claude-sonnet-4-20250514', 1000, 0);
-        final outputOnlyCost = _calculateCost('claude-sonnet-4-20250514', 0, 1000);
-
-        expect(outputOnlyCost, greaterThan(inputOnlyCost));
-        expect(outputOnlyCost / inputOnlyCost, closeTo(5.0, 0.01));
-      });
-
-      test('handles zero tokens', () {
-        final cost = _calculateCost('claude-sonnet-4-20250514', 0, 0);
-        expect(cost, equals(0.0));
-      });
-
-      test('handles large token counts', () {
-        // 200K context window simulation
-        final cost = _calculateCost('claude-sonnet-4-20250514', 200000, 4096);
-
-        // Input: 200K * $0.003/1K = $0.60
-        // Output: 4096 * $0.015/1K = $0.06144
-        // Total: ~$0.66
-        expect(cost, closeTo(0.66144, 0.001));
+    group('provider-agnostic usage cost', () {
+      test('does not infer cost from a model ID', () {
+        expect(_calculateCost('provider/model-id', 1000, 1000), equals(0));
       });
     });
 
@@ -1312,18 +1267,7 @@ PendingQuery _createQueryWithStatus(PendingQueryStatus status) {
 }
 
 /// Calculate cost based on model pricing (mirrors implementation)
-double _calculateCost(String model, int inputTokens, int outputTokens) {
-  const pricing = {
-    'claude-sonnet-4-20250514': {'input': 0.003, 'output': 0.015},
-    'claude-haiku-4-20250514': {'input': 0.00025, 'output': 0.00125},
-  };
-
-  final modelPricing = pricing[model] ?? pricing['claude-sonnet-4-20250514']!;
-  final inputCost = (inputTokens / 1000) * modelPricing['input']!;
-  final outputCost = (outputTokens / 1000) * modelPricing['output']!;
-
-  return inputCost + outputCost;
-}
+double _calculateCost(String model, int inputTokens, int outputTokens) => 0;
 
 /// Mock class for API usage cost testing
 class _MockApiUsageForCost {

@@ -60,7 +60,7 @@ void main() {
         await tester.pumpWidget(createTestWidget(messages: []));
 
         expect(
-          find.text('Ask me anything or share a file to get started'),
+          find.text('向我提问或分享文件以开始使用'),
           findsOneWidget,
         );
       });
@@ -88,7 +88,7 @@ void main() {
         await tester.pumpWidget(createTestWidget(messages: []));
 
         final subtitleFinder = find.text(
-          'Ask me anything or share a file to get started',
+          '向我提问或分享文件以开始使用',
         );
         final subtitleWidget = tester.widget<Text>(subtitleFinder);
 

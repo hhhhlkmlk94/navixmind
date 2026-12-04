@@ -76,6 +76,9 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
         """Reset session and set up mocks."""
         import navixmind.session as session_module
         session_module._session = None
+        import navixmind.agent as agent_module
+        self.original_api_config = dict(agent_module._api_config)
+        agent_module.set_api_config('https://api.example/v1', 'test-model')
 
         self.bridge_patcher = patch("navixmind.agent.get_bridge")
         self.mock_get_bridge = self.bridge_patcher.start()
@@ -84,6 +87,8 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
 
     def tearDown(self):
         self.bridge_patcher.stop()
+        import navixmind.agent as agent_module
+        agent_module._api_config = self.original_api_config
         import navixmind.session as session_module
         session_module._session = None
 
@@ -97,7 +102,7 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
         self._set_api_key()
         from navixmind.agent import process_query
 
-        with patch("navixmind.agent.ClaudeClient") as MockClient:
+        with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
             mock_client = MockClient.return_value
             mock_client.model = "test-model"
             mock_client.create_message.return_value = {
@@ -121,7 +126,7 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
         self._set_api_key()
         from navixmind.agent import process_query, APIError
 
-        with patch("navixmind.agent.ClaudeClient") as MockClient:
+        with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
             mock_client = MockClient.return_value
             mock_client.model = "test-model"
             mock_client.create_message.side_effect = APIError(
@@ -142,7 +147,7 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
         self._set_api_key()
         from navixmind.agent import process_query
 
-        with patch("navixmind.agent.ClaudeClient") as MockClient:
+        with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
             mock_client = MockClient.return_value
             mock_client.model = "test-model"
             mock_client.create_message.side_effect = RuntimeError("boom")
@@ -155,19 +160,21 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
         self.assertEqual(session.messages[0]['role'], 'user')
         self.assertEqual(session.messages[1]['role'], 'assistant')
 
-    def test_no_api_key_does_not_add_to_session(self):
-        """No API key returns early without touching session."""
-        from navixmind.agent import process_query, set_api_key, _api_key
+    def test_keyless_endpoint_can_process_query(self):
+        """A configured endpoint may be used without an API key."""
+        from navixmind.agent import process_query
         import navixmind.agent as agent_module
         old_key = agent_module._api_key
         agent_module._api_key = None
-
         try:
-            result = process_query("Hello", context={})
-            self.assertTrue(result.get("error"))
-            session = get_session()
-            # Should NOT add any messages (early return before user msg is added)
-            self.assertEqual(len(session.messages), 0)
+            with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
+                MockClient.return_value.create_message.return_value = {
+                    "stop_reason": "end_turn",
+                    "content": [{"type": "text", "text": "Response"}],
+                    "usage": {"input_tokens": 1, "output_tokens": 1},
+                }
+                result = process_query("Hello", context={})
+            self.assertFalse(result.get("error"))
         finally:
             agent_module._api_key = old_key
 
@@ -179,7 +186,7 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
         responses = ["Response 1", "Response 2", "Response 3"]
 
         for i, resp_text in enumerate(responses):
-            with patch("navixmind.agent.ClaudeClient") as MockClient:
+            with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
                 mock_client = MockClient.return_value
                 mock_client.model = "test-model"
                 mock_client.create_message.return_value = {
@@ -204,7 +211,7 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
         from navixmind.agent import process_query, APIError
 
         # First query: API error
-        with patch("navixmind.agent.ClaudeClient") as MockClient:
+        with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
             mock_client = MockClient.return_value
             mock_client.model = "test-model"
             mock_client.create_message.side_effect = APIError(
@@ -213,7 +220,7 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
             process_query("Query 1", context={})
 
         # Second query: success
-        with patch("navixmind.agent.ClaudeClient") as MockClient:
+        with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
             mock_client = MockClient.return_value
             mock_client.model = "test-model"
             mock_client.create_message.return_value = {
@@ -235,7 +242,7 @@ class TestProcessQuerySessionSaves(unittest.TestCase):
         self._set_api_key()
         from navixmind.agent import process_query
 
-        with patch("navixmind.agent.ClaudeClient") as MockClient:
+        with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
             mock_client = MockClient.return_value
             mock_client.model = "test-model"
             # Always return tool_use to exhaust iterations
@@ -272,6 +279,9 @@ class TestContextSentToAPI(unittest.TestCase):
     """Verify that previous conversation is included in API calls."""
 
     def setUp(self):
+        import navixmind.agent as agent_module
+        self.original_api_config = dict(agent_module._api_config)
+        agent_module.set_api_config('https://api.example/v1', 'test-model')
         import navixmind.session as session_module
         session_module._session = None
 
@@ -282,6 +292,8 @@ class TestContextSentToAPI(unittest.TestCase):
 
     def tearDown(self):
         self.bridge_patcher.stop()
+        import navixmind.agent as agent_module
+        agent_module._api_config = self.original_api_config
         import navixmind.session as session_module
         session_module._session = None
 
@@ -301,14 +313,14 @@ class TestContextSentToAPI(unittest.TestCase):
             }
 
         # Query 1
-        with patch("navixmind.agent.ClaudeClient") as MockClient:
+        with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
             mock_client = MockClient.return_value
             mock_client.model = "test-model"
             mock_client.create_message.side_effect = capture_create_message
             process_query("First question", context={})
 
         # Query 2
-        with patch("navixmind.agent.ClaudeClient") as MockClient:
+        with patch("navixmind.agent.OpenAICompatibleClient") as MockClient:
             mock_client = MockClient.return_value
             mock_client.model = "test-model"
             mock_client.create_message.side_effect = capture_create_message
@@ -327,3 +339,11 @@ class TestContextSentToAPI(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+    def setUp(self):
+        import navixmind.agent as agent_module
+        self.original_api_config = dict(agent_module._api_config)
+        agent_module.set_api_config('https://api.example/v1', 'test-model')
+
+    def tearDown(self):
+        import navixmind.agent as agent_module
+        agent_module._api_config = self.original_api_config

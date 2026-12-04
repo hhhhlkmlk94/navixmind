@@ -112,16 +112,19 @@ class TestProcessQuery:
         """Set and clean up a global API key for all tests in this class."""
         import navixmind.agent
         original = navixmind.agent._api_key
+        original_config = dict(navixmind.agent._api_config)
         navixmind.agent._api_key = "test-key"
+        navixmind.agent.set_api_config('https://api.example/v1', 'test-model')
         yield
         navixmind.agent._api_key = original
+        navixmind.agent._api_config = original_config
 
     @pytest.fixture
     def mock_dependencies(self):
         """Set up common mocks."""
         with patch('navixmind.agent.get_bridge') as mock_bridge, \
              patch('navixmind.agent.get_session') as mock_session, \
-             patch('navixmind.agent.ClaudeClient') as mock_client_class:
+             patch('navixmind.agent.OpenAICompatibleClient') as mock_client_class:
 
             mock_bridge_instance = Mock()
             mock_bridge.return_value = mock_bridge_instance
@@ -153,14 +156,19 @@ class TestProcessQuery:
         try:
             with patch('navixmind.agent.get_bridge'), \
                  patch('navixmind.agent.get_session') as mock_session, \
+                 patch('navixmind.agent.OpenAICompatibleClient') as mock_client, \
                  patch.dict('os.environ', {}, clear=True):
 
                 mock_session.return_value.get_context_for_llm.return_value = []
+                mock_client.return_value.create_message.return_value = {
+                    "stop_reason": "end_turn",
+                    "content": [{"type": "text", "text": "OK"}],
+                    "usage": {"input_tokens": 1, "output_tokens": 1},
+                }
 
                 result = process_query("test query", context={})
 
-            assert result["error"] is True
-            assert "API key" in result["content"]
+            assert result.get("error") is not True
         finally:
             navixmind.agent._api_key = original
 
@@ -412,21 +420,18 @@ class TestProcessQuery:
         assert "content" in result
 
 
-class TestClaudeClient:
-    """Tests for the Claude API client."""
+class TestOpenAICompatibleClient:
+    """Tests for the OpenAI-compatible chat-completions client."""
 
     def test_create_message_success(self):
         """Test successful API call."""
-        from navixmind.agent import ClaudeClient
+        from navixmind.agent import OpenAICompatibleClient
 
-        client = ClaudeClient("test-api-key")
+        client = OpenAICompatibleClient("test-api-key", "https://api.example/v1", "test-model")
 
         with patch('requests.post') as mock_post:
             mock_post.return_value.status_code = 200
-            mock_post.return_value.json.return_value = {
-                "content": [{"type": "text", "text": "Hello"}],
-                "stop_reason": "end_turn"
-            }
+            mock_post.return_value.json.return_value = {"choices": [{"message": {"content": "Hello"}, "finish_reason": "stop"}]}
 
             result = client.create_message(
                 messages=[{"role": "user", "content": "Hi"}]
@@ -436,9 +441,9 @@ class TestClaudeClient:
 
     def test_create_message_rate_limit_retry(self):
         """Test retry on rate limit (429)."""
-        from navixmind.agent import ClaudeClient, APIError
+        from navixmind.agent import OpenAICompatibleClient, APIError
 
-        client = ClaudeClient("test-api-key")
+        client = OpenAICompatibleClient("test-api-key", "https://api.example/v1", "test-model")
 
         with patch('requests.post') as mock_post, \
              patch('time.sleep'):  # Skip actual sleep
@@ -451,10 +456,7 @@ class TestClaudeClient:
 
             mock_response_200 = Mock()
             mock_response_200.status_code = 200
-            mock_response_200.json.return_value = {
-                "content": [{"type": "text", "text": "Success"}],
-                "stop_reason": "end_turn"
-            }
+            mock_response_200.json.return_value = {"choices": [{"message": {"content": "Success"}, "finish_reason": "stop"}]}
 
             mock_post.side_effect = [mock_response_429, mock_response_200]
 
@@ -468,9 +470,9 @@ class TestClaudeClient:
 
     def test_create_message_rate_limit_exhausted(self):
         """Test error when rate limit retries exhausted."""
-        from navixmind.agent import ClaudeClient, APIError
+        from navixmind.agent import OpenAICompatibleClient, APIError
 
-        client = ClaudeClient("test-api-key")
+        client = OpenAICompatibleClient("test-api-key", "https://api.example/v1", "test-model")
 
         with patch('requests.post') as mock_post, \
              patch('time.sleep'):
@@ -491,9 +493,9 @@ class TestClaudeClient:
 
     def test_create_message_server_error_retry(self):
         """Test retry on server error (500/502/503)."""
-        from navixmind.agent import ClaudeClient
+        from navixmind.agent import OpenAICompatibleClient
 
-        client = ClaudeClient("test-api-key")
+        client = OpenAICompatibleClient("test-api-key", "https://api.example/v1", "test-model")
 
         with patch('requests.post') as mock_post, \
              patch('time.sleep'):
@@ -504,10 +506,7 @@ class TestClaudeClient:
 
             mock_response_200 = Mock()
             mock_response_200.status_code = 200
-            mock_response_200.json.return_value = {
-                "content": [{"type": "text", "text": "Success"}],
-                "stop_reason": "end_turn"
-            }
+            mock_response_200.json.return_value = {"choices": [{"message": {"content": "Success"}, "finish_reason": "stop"}]}
 
             mock_post.side_effect = [mock_response_500, mock_response_200]
 
@@ -519,20 +518,17 @@ class TestClaudeClient:
 
     def test_create_message_timeout_retry(self):
         """Test retry on timeout."""
-        from navixmind.agent import ClaudeClient, APIError
+        from navixmind.agent import OpenAICompatibleClient, APIError
         import requests
 
-        client = ClaudeClient("test-api-key")
+        client = OpenAICompatibleClient("test-api-key", "https://api.example/v1", "test-model")
 
         with patch('requests.post') as mock_post, \
              patch('time.sleep'):
 
             mock_post.side_effect = [
                 requests.Timeout("Connection timed out"),
-                Mock(status_code=200, json=lambda: {
-                    "content": [{"type": "text", "text": "Success"}],
-                    "stop_reason": "end_turn"
-                })
+                Mock(status_code=200, json=lambda: {"choices": [{"message": {"content": "Success"}, "finish_reason": "stop"}]})
             ]
 
             result = client.create_message(
@@ -543,9 +539,9 @@ class TestClaudeClient:
 
     def test_create_message_auth_error_no_retry(self):
         """Test that auth errors (401) don't retry."""
-        from navixmind.agent import ClaudeClient, APIError
+        from navixmind.agent import OpenAICompatibleClient, APIError
 
-        client = ClaudeClient("invalid-key")
+        client = OpenAICompatibleClient("invalid-key", "https://api.example/v1", "test-model")
 
         with patch('requests.post') as mock_post:
             mock_response = Mock()
@@ -563,9 +559,9 @@ class TestClaudeClient:
 
     def test_create_message_with_tools(self):
         """Test API call with tool definitions."""
-        from navixmind.agent import ClaudeClient
+        from navixmind.agent import OpenAICompatibleClient
 
-        client = ClaudeClient("test-api-key")
+        client = OpenAICompatibleClient("test-api-key", "https://api.example/v1", "test-model")
 
         tools = [
             {
@@ -577,10 +573,7 @@ class TestClaudeClient:
 
         with patch('requests.post') as mock_post:
             mock_post.return_value.status_code = 200
-            mock_post.return_value.json.return_value = {
-                "content": [{"type": "text", "text": "Hello"}],
-                "stop_reason": "end_turn"
-            }
+            mock_post.return_value.json.return_value = {"choices": [{"message": {"content": "Hello"}, "finish_reason": "stop"}]}
 
             client.create_message(
                 messages=[{"role": "user", "content": "Hi"}],
@@ -591,7 +584,7 @@ class TestClaudeClient:
         call_args = mock_post.call_args
         request_body = call_args[1]['json']
         assert 'tools' in request_body
-        assert request_body['tools'] == tools
+        assert request_body['tools'][0]['function']['name'] == tools[0]['name']
 
 
 class TestExtractTextContent:
@@ -725,399 +718,14 @@ class TestAPIError:
         assert exc_info.value.status_code == 400
 
 
-class TestSelectModel:
-    """Comprehensive tests for dynamic model selection."""
-
-    def test_default_model_is_sonnet(self):
-        """Test that default model is Sonnet when no special conditions."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        # Use a query that's long enough (>5 words) and has no patterns
-        model, reason = _select_model(
-            "Tell me something interesting about machine learning models",
-            {}
-        )
-        assert model == DEFAULT_MODEL
-        assert "advanced" in reason.lower()
-
-    # Cost threshold tests
-    def test_haiku_when_cost_at_80_percent(self):
-        """Test Haiku is selected at exactly 80% cost threshold."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, reason = _select_model("Tell me a joke", {"cost_percent_used": 80})
-        assert model == FALLBACK_MODEL
-        assert "budget" in reason.lower()
-
-    def test_haiku_when_cost_above_80_percent(self):
-        """Test Haiku is selected above 80% cost threshold."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, reason = _select_model("Tell me a joke", {"cost_percent_used": 95})
-        assert model == FALLBACK_MODEL
-        assert "95" in reason
-
-    def test_sonnet_when_cost_below_80_percent(self):
-        """Test Sonnet is used when cost is below 80%."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, reason = _select_model("Tell me a joke", {"cost_percent_used": 79})
-        assert model == DEFAULT_MODEL
-
-    def test_haiku_at_100_percent_cost(self):
-        """Test Haiku at 100% cost usage."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, reason = _select_model("Anything", {"cost_percent_used": 100})
-        assert model == FALLBACK_MODEL
-
-    def test_cost_threshold_boundary_79(self):
-        """Test boundary condition at 79% (just under threshold)."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Simple question", {"cost_percent_used": 79.9})
-        assert model == DEFAULT_MODEL
-
-    # User preference tests
-    def test_user_prefers_haiku(self):
-        """Test user can explicitly request Haiku."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, reason = _select_model(
-            "Complex analysis task",  # Would normally use Sonnet
-            {"preferred_model": "haiku"}
-        )
-        assert model == FALLBACK_MODEL
-        assert "preference" in reason.lower()
-
-    def test_user_prefers_sonnet(self):
-        """Test user can explicitly request Sonnet."""
-        from navixmind.agent import _select_model, SONNET_MODEL
-
-        model, reason = _select_model(
-            "what time is it",  # Would normally use Haiku
-            {"preferred_model": "sonnet"}
-        )
-        assert model == SONNET_MODEL
-        assert "preference" in reason.lower()
-
-    def test_user_preference_overrides_auto_budget_selection(self):
-        """Budget-based auto selection must not silently replace an explicit model."""
-        from navixmind.agent import _select_model, SONNET_MODEL
-
-        # User prefers Sonnet but cost is at 90%
-        model, reason = _select_model(
-            "Complex task",
-            {"preferred_model": "sonnet", "cost_percent_used": 90}
-        )
-        assert model == SONNET_MODEL
-        assert "preference" in reason.lower()
-
-    # Simple query pattern tests
-    def test_haiku_for_convert_query(self):
-        """Test Haiku is used for conversion queries."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, reason = _select_model("Convert this to PDF", {})
-        assert model == FALLBACK_MODEL
-        assert "simple" in reason.lower()
-
-    def test_haiku_for_format_query(self):
-        """Test Haiku is used for formatting queries."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, reason = _select_model("Format this text nicely", {})
-        assert model == FALLBACK_MODEL
-
-    def test_haiku_for_yes_no_query(self):
-        """Test Haiku is used for yes/no questions."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("Is this correct? yes or no", {})
-        assert model == FALLBACK_MODEL
-
-    def test_haiku_for_classification(self):
-        """Test Haiku is used for classification tasks."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("Classify this document", {})
-        assert model == FALLBACK_MODEL
-
-    def test_haiku_for_extract_query(self):
-        """Test Haiku is used for extraction tasks."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("Extract the dates from this text", {})
-        assert model == FALLBACK_MODEL
-
-    def test_haiku_for_count_query(self):
-        """Test Haiku is used for counting queries."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("How many items are in this list?", {})
-        assert model == FALLBACK_MODEL
-
-    def test_haiku_for_list_query(self):
-        """Test Haiku is used for listing queries."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("List the main points", {})
-        assert model == FALLBACK_MODEL
-
-    def test_haiku_for_time_query(self):
-        """Test Haiku is used for time queries."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("What time is my meeting?", {})
-        assert model == FALLBACK_MODEL
-
-    def test_haiku_for_translate_query(self):
-        """Test Haiku is used for translation queries."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("Translate to Spanish please", {})
-        assert model == FALLBACK_MODEL
-
-    # Complex query pattern tests
-    def test_sonnet_for_analyze_query(self):
-        """Test Sonnet is used for analysis tasks."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, reason = _select_model("Analyze this code for bugs", {})
-        assert model == DEFAULT_MODEL
-        assert "complex" in reason.lower()
-
-    def test_sonnet_for_write_code_query(self):
-        """Test Sonnet is used for code writing."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Write code to sort this array", {})
-        assert model == DEFAULT_MODEL
-
-    def test_sonnet_for_debug_query(self):
-        """Test Sonnet is used for debugging."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Debug this function please", {})
-        assert model == DEFAULT_MODEL
-
-    def test_sonnet_for_implement_query(self):
-        """Test Sonnet is used for implementation tasks."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Implement a binary search", {})
-        assert model == DEFAULT_MODEL
-
-    def test_sonnet_for_design_query(self):
-        """Test Sonnet is used for design tasks."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Design a database schema", {})
-        assert model == DEFAULT_MODEL
-
-    def test_sonnet_for_research_query(self):
-        """Test Sonnet is used for research tasks."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Research the best approach", {})
-        assert model == DEFAULT_MODEL
-
-    def test_sonnet_for_step_by_step_query(self):
-        """Test Sonnet is used for step-by-step explanations."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Explain step by step how this works", {})
-        assert model == DEFAULT_MODEL
-
-    def test_sonnet_for_compare_query(self):
-        """Test Sonnet is used for comparison tasks."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Compare and contrast these approaches", {})
-        assert model == DEFAULT_MODEL
-
-    def test_sonnet_for_explain_in_detail_query(self):
-        """Test Sonnet is used for detailed explanations."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Explain in detail how authentication works", {})
-        assert model == DEFAULT_MODEL
-
-    # Complex overrides simple tests
-    def test_complex_overrides_simple_pattern(self):
-        """Test that complex pattern wins when both present."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        # Contains both "analyze" (complex) and "list" (simple)
-        model, _ = _select_model("Analyze and list the issues", {})
-        assert model == DEFAULT_MODEL  # Complex wins
-
-    # Short query tests
-    def test_haiku_for_short_question(self):
-        """Test Haiku for very short questions."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, reason = _select_model("Why?", {})
-        assert model == FALLBACK_MODEL
-        assert "quick" in reason.lower()
-
-    def test_haiku_for_5_word_question(self):
-        """Test Haiku for exactly 5 word question."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("Is this thing working correctly?", {})
-        assert model == FALLBACK_MODEL
-
-    def test_sonnet_for_long_question(self):
-        """Test Sonnet for longer questions without patterns."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model(
-            "I have a problem with my application that I need help solving today",
-            {}
-        )
-        assert model == DEFAULT_MODEL
-
-    def test_short_non_question_uses_sonnet(self):
-        """Test that short non-questions don't use Haiku shortcut."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Help me", {})  # No question mark
-        assert model == DEFAULT_MODEL
-
-    # Attachment tests
-    def test_sonnet_for_attachments(self):
-        """Test Sonnet is used when attachments are present with neutral query."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        # Use a neutral query that doesn't match any patterns and is >5 words
-        model, reason = _select_model(
-            "Please look at this document and give me your thoughts",
-            {"has_attachments": True}
-        )
-        assert model == DEFAULT_MODEL
-        assert "file" in reason.lower()
-
-    def test_attachments_dont_override_simple_pattern(self):
-        """Test that simple patterns are checked before attachments (order matters)."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        # Simple pattern is checked BEFORE attachments in the implementation
-        model, _ = _select_model(
-            "Convert this to PDF",  # Simple pattern triggers first
-            {"has_attachments": True}
-        )
-        assert model == FALLBACK_MODEL  # Simple pattern wins
-
-    def test_cost_overrides_attachments(self):
-        """Test that cost threshold overrides attachments."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model(
-            "Analyze this file",
-            {"has_attachments": True, "cost_percent_used": 85}
-        )
-        assert model == FALLBACK_MODEL  # Cost wins
-
-    # Edge cases
-    def test_empty_query(self):
-        """Test handling of empty query."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("", {})
-        assert model == DEFAULT_MODEL
-
-    def test_whitespace_only_query(self):
-        """Test handling of whitespace-only query."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("   ", {})
-        assert model == DEFAULT_MODEL
-
-    def test_empty_context(self):
-        """Test handling of empty context dict."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Hello world", {})
-        assert model == DEFAULT_MODEL
-
-    def test_none_context_values(self):
-        """Test handling of None values in context."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        # Use a longer query to avoid the short question check
-        model, _ = _select_model(
-            "Tell me something interesting about this topic please",
-            {"cost_percent_used": None, "preferred_model": None}
-        )
-        assert model == DEFAULT_MODEL
-
-    def test_case_insensitive_patterns(self):
-        """Test that pattern matching is case insensitive."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model1, _ = _select_model("CONVERT this to PDF", {})
-        model2, _ = _select_model("Convert This To PDF", {})
-        model3, _ = _select_model("convert this to pdf", {})
-
-        assert model1 == FALLBACK_MODEL
-        assert model2 == FALLBACK_MODEL
-        assert model3 == FALLBACK_MODEL
-
-    def test_negative_cost_percent(self):
-        """Test handling of negative cost percent (edge case)."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Test", {"cost_percent_used": -10})
-        assert model == DEFAULT_MODEL
-
-    def test_cost_percent_over_100(self):
-        """Test handling of cost percent over 100%."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("Test", {"cost_percent_used": 150})
-        assert model == FALLBACK_MODEL
-
-    def test_unknown_preferred_model(self):
-        """Test handling of unknown preferred model value."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Test query", {"preferred_model": "opus"})
-        assert model == DEFAULT_MODEL  # Falls through to default
-
-    def test_reason_message_format(self):
-        """Test that reason messages are properly formatted."""
-        from navixmind.agent import _select_model
-
-        _, reason1 = _select_model("Test", {"cost_percent_used": 85})
-        _, reason2 = _select_model("Analyze this", {})
-        _, reason3 = _select_model("Convert this", {})
-
-        # Reasons should be human-readable
-        assert len(reason1) > 10
-        assert len(reason2) > 10
-        assert len(reason3) > 10
-
-    def test_multiple_simple_patterns_in_query(self):
-        """Test query with multiple simple patterns."""
-        from navixmind.agent import _select_model, FALLBACK_MODEL
-
-        model, _ = _select_model("Extract and count the items", {})
-        assert model == FALLBACK_MODEL
-
-    def test_unicode_in_query(self):
-        """Test handling of unicode characters in query."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("分析这个 (analyze this)", {})
-        assert model == DEFAULT_MODEL  # "analyze" pattern matched
-
-    def test_newlines_in_query(self):
-        """Test handling of newlines in query."""
-        from navixmind.agent import _select_model, DEFAULT_MODEL
-
-        model, _ = _select_model("Please help me\nwith this\nproblem", {})
-        assert model == DEFAULT_MODEL
+class TestConfiguredModelSelection:
+    def test_cloud_model_is_never_rewritten_by_query_complexity(self):
+        from navixmind.agent import configured_model_for_context
+        assert configured_model_for_context({'model': 'vendor/custom-model'}) == 'vendor/custom-model'
+
+    def test_cloud_model_missing_is_reported(self):
+        from navixmind.agent import configured_model_for_context
+        assert configured_model_for_context({'model': ''}) == ''
 
 
 class TestSystemPromptFromContext:
@@ -1128,7 +736,7 @@ class TestSystemPromptFromContext:
         """Set up common mocks for process_query."""
         with patch('navixmind.agent.get_bridge') as mock_bridge, \
              patch('navixmind.agent.get_session') as mock_session, \
-             patch('navixmind.agent.ClaudeClient') as mock_client_class:
+             patch('navixmind.agent.OpenAICompatibleClient') as mock_client_class:
 
             mock_bridge_instance = Mock()
             mock_bridge.return_value = mock_bridge_instance
@@ -1154,9 +762,12 @@ class TestSystemPromptFromContext:
         """Set and clean up a global API key for all tests in this class."""
         import navixmind.agent
         original = navixmind.agent._api_key
+        original_config = dict(navixmind.agent._api_config)
         navixmind.agent._api_key = "test-key"
+        navixmind.agent.set_api_config("https://api.example/v1", "test-model")
         yield
         navixmind.agent._api_key = original
+        navixmind.agent._api_config = original_config
 
     def _make_end_turn_response(self, text="Done"):
         """Helper to create a simple end_turn API response."""
@@ -1246,9 +857,12 @@ class TestCreatedFilesTracking:
         """Set and clean up a global API key for all tests in this class."""
         import navixmind.agent
         original = navixmind.agent._api_key
+        original_config = dict(navixmind.agent._api_config)
         navixmind.agent._api_key = "test-key"
+        navixmind.agent.set_api_config("https://api.example/v1", "test-model")
         yield
         navixmind.agent._api_key = original
+        navixmind.agent._api_config = original_config
 
     @pytest.fixture
     def mock_dependencies(self, tmp_path, monkeypatch):
@@ -1270,7 +884,7 @@ class TestCreatedFilesTracking:
         monkeypatch.setattr('navixmind.agent.os.path.exists', fixture_exists)
         with patch('navixmind.agent.get_bridge') as mock_bridge, \
              patch('navixmind.agent.get_session') as mock_session, \
-             patch('navixmind.agent.ClaudeClient') as mock_client_class:
+             patch('navixmind.agent.OpenAICompatibleClient') as mock_client_class:
 
             mock_bridge_instance = Mock()
             mock_bridge.return_value = mock_bridge_instance

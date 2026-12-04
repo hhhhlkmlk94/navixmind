@@ -62,7 +62,7 @@ class MessageList extends StatelessWidget {
                         ),
                       ),
                       label: Text(
-                        'Self Improve',
+                        '优化提示词',
                         style: TextStyle(
                           fontSize: 12,
                           color: NavixTheme.textTertiary,
@@ -117,7 +117,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Ask me anything or share a file to get started',
+            '向我提问或分享文件以开始使用',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: NavixTheme.textTertiary,
             ),

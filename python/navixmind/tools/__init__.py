@@ -18,7 +18,7 @@ from .code_executor import python_execute
 from ..bridge import ToolError
 
 
-# Tool schema for Claude
+# Tool schema consumed by the ReAct agent
 TOOLS_SCHEMA = [
     {
         "name": "web_fetch",
@@ -762,7 +762,7 @@ def execute_tool(
     if tool_name in ["ocr_image", "ffmpeg_process", "smart_crop", "image_compose", "list_files"]:
         args["_timeout_ms"] = context.get("tool_timeout_ms", 30000)
 
-    # Strip internal keys that Claude may echo back from context
+    # Strip internal keys that a model may echo back from context
     args.pop('_timeout_ms', None) if tool_name not in ["ocr_image", "ffmpeg_process", "smart_crop", "image_compose", "list_files"] else None
 
     return tool_func(**args)
@@ -779,7 +779,7 @@ def _resolve_file_paths(args: Dict[str, Any], file_map: Dict[str, str]) -> None:
                 # Direct match (value is already a basename in the map)
                 if value in file_map:
                     args[key] = file_map[value]
-                # Try matching basename of a full path Claude may have guessed
+                # Try matching basename of a full path a model may have guessed
                 elif os.path.basename(value) in file_map:
                     args[key] = file_map[os.path.basename(value)]
 

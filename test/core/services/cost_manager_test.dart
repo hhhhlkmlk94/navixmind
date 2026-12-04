@@ -290,63 +290,15 @@ void main() {
     });
   });
 
-  group('Cost calculation logic', () {
-    // Test the cost calculation formula directly
-    test('calculates Opus pricing correctly', () {
-      // Opus: $15/1M input, $75/1M output
-      // 1000 input tokens = $0.015
-      // 1000 output tokens = $0.075
-      const inputRate = 0.015;
-      const outputRate = 0.075;
-
-      final cost = (1000 / 1000 * inputRate) + (1000 / 1000 * outputRate);
-      expect(cost, equals(0.09));
-    });
-
-    test('calculates Sonnet pricing correctly', () {
-      // Sonnet: $3/1M input, $15/1M output
-      // 1000 input tokens = $0.003
-      // 1000 output tokens = $0.015
-      const inputRate = 0.003;
-      const outputRate = 0.015;
-
-      final cost = (1000 / 1000 * inputRate) + (1000 / 1000 * outputRate);
-      expect(cost, equals(0.018));
-    });
-
-    test('calculates Haiku pricing correctly', () {
-      // Haiku: $0.25/1M input, $1.25/1M output
-      // 1000 input tokens = $0.00025
-      // 1000 output tokens = $0.00125
-      const inputRate = 0.00025;
-      const outputRate = 0.00125;
-
-      final cost = (1000 / 1000 * inputRate) + (1000 / 1000 * outputRate);
-      expect(cost, equals(0.0015));
-    });
-
-    test('Haiku is much cheaper than Sonnet', () {
-      const haikuInput = 0.00025;
-      const haikuOutput = 0.00125;
-      const sonnetInput = 0.003;
-      const sonnetOutput = 0.015;
-
-      final haikuCost = (1000 / 1000 * haikuInput) + (1000 / 1000 * haikuOutput);
-      final sonnetCost = (1000 / 1000 * sonnetInput) + (1000 / 1000 * sonnetOutput);
-
-      expect(haikuCost, lessThan(sonnetCost / 10)); // Haiku is >10x cheaper
-    });
-
-    test('Sonnet is much cheaper than Opus', () {
-      const sonnetInput = 0.003;
-      const sonnetOutput = 0.015;
-      const opusInput = 0.015;
-      const opusOutput = 0.075;
-
-      final sonnetCost = (1000 / 1000 * sonnetInput) + (1000 / 1000 * sonnetOutput);
-      final opusCost = (1000 / 1000 * opusInput) + (1000 / 1000 * opusOutput);
-
-      expect(sonnetCost, lessThan(opusCost / 4)); // Sonnet is >4x cheaper
+  group('Provider-agnostic usage tracking', () {
+    test('limits are based on token counts rather than provider pricing', () {
+      final result = CostLimitResult(
+        status: CostStatus.ok,
+        currentTokens: 400,
+        tokenLimit: 1000,
+        message: 'Within token limit',
+      );
+      expect(result.percentUsed, equals(40));
     });
   });
 

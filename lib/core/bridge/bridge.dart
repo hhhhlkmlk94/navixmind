@@ -174,9 +174,7 @@ class PythonBridge {
 
     // Check cost limits before processing (skip for offline models)
     CostLimitResult? limitResult;
-    if (checkCostLimits &&
-        !isOfflineModel &&
-        cloudApiConfig['provider'] == 'anthropic') {
+    if (checkCostLimits && !isOfflineModel) {
       limitResult = await CostManager.instance.checkAllLimits();
       if (!limitResult.canProceed) {
         throw CostLimitExceededError(limitResult.message);
@@ -205,7 +203,7 @@ class PythonBridge {
       ...?context,
       if (limitResult != null) 'cost_percent_used': limitResult.percentUsed,
       if (filePaths != null && filePaths.isNotEmpty) 'has_attachments': true,
-      if (preferredModel != 'auto') 'preferred_model': preferredModel,
+      if (preferredModel.isNotEmpty) 'preferred_model': preferredModel,
       'tool_timeout_ms': toolTimeout * 1000,
       'max_iterations': maxIterations,
       'max_tool_calls': maxToolCalls,
@@ -220,7 +218,6 @@ class PythonBridge {
         },
       if (!isOfflineModel)
         'api_config': {
-          'provider': cloudApiConfig['provider'],
           'base_url': cloudApiConfig['baseUrl'],
           'model': cloudApiConfig['model'],
         },
@@ -268,7 +265,6 @@ class PythonBridge {
   Future<void> setCloudApiConfig(Map<String, String> config) async {
     if (_status != PythonStatus.ready) return;
     await _callPython(JsonRpcRequest(method: 'set_api_config', params: {
-      'provider': config['provider'] ?? 'anthropic',
       'base_url': config['baseUrl'] ?? '',
       'model': config['model'] ?? '',
     }));
@@ -322,8 +318,8 @@ class PythonBridge {
 
     final apiKey = await StorageService.instance.getApiKey();
     final apiConfig = await StorageService.instance.getCloudApiConfig();
-    if (apiKey == null && apiConfig['provider'] != 'openai_compatible') {
-      throw StateError('API key not configured');
+    if ((apiConfig['model'] ?? '').isEmpty) {
+      throw StateError('OpenAI-compatible API model is not configured');
     }
 
     final request = JsonRpcRequest(
@@ -333,7 +329,6 @@ class PythonBridge {
         'current_prompt': currentSystemPrompt,
         'api_key': apiKey ?? '',
         'api_config': {
-          'provider': apiConfig['provider'],
           'base_url': apiConfig['baseUrl'],
           'model': apiConfig['model'],
         },

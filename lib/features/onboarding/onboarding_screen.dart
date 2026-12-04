@@ -18,24 +18,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _pages = [
     const _OnboardingPage(
       icon: '◆',
-      title: 'Welcome to NavixMind',
+      title: '欢迎使用 NavixMind',
       description:
-          'Your AI-powered console agent for Android. Process documents, '
-          'manage calendar, and automate tasks with natural language.',
+          '面向 Android 的 AI 助手。使用自然语言处理文档、管理日历并自动完成任务。',
     ),
     const _OnboardingPage(
       icon: '◰',
-      title: 'Process Any Media',
+      title: '处理各类媒体',
       description:
-          'Extract text from PDFs, crop videos, and convert documents. '
-          'All processing happens on your device.',
+          '从 PDF 提取文字、裁剪视频并转换文档。所有处理均在设备本地完成。',
     ),
     const _OnboardingPage(
       icon: '◫',
-      title: 'Connect Your Services',
+      title: '连接你的服务',
       description:
-          'Link your Google account to manage calendar events and emails '
-          'directly through conversation.',
+          '连接 Google 账号，即可通过对话管理日历事件并查看邮件。',
     ),
   ];
 
@@ -118,7 +115,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   if (_currentPage > 0)
                     TextButton(
                       onPressed: _previousPage,
-                      child: const Text('Back'),
+                      child: const Text('上一步'),
                     )
                   else
                     const SizedBox(width: 80),
@@ -126,12 +123,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   if (_currentPage < _pages.length)
                     ElevatedButton(
                       onPressed: _nextPage,
-                      child: const Text('Next'),
+                      child: const Text('下一步'),
                     )
                   else
                     ElevatedButton(
                       onPressed: _complete,
-                      child: const Text('Get Started'),
+                      child: const Text('开始使用'),
                     ),
                 ],
               ),
@@ -216,13 +213,13 @@ class _ApiKeyPage extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           Text(
-            'Enter Your API Key',
+            '配置云端 API',
             style: Theme.of(context).textTheme.displaySmall,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
           Text(
-            'Configure a cloud API key in Settings, or choose an on-device model.',
+            '可在设置中配置 OpenAI 兼容 API 地址、模型 ID 和 API Key；也可以导入本地模型。API Key 可留空（取决于服务要求）。',
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               color: NavixTheme.textSecondary,
             ),
@@ -232,15 +229,14 @@ class _ApiKeyPage extends StatelessWidget {
           TextField(
             controller: controller,
             decoration: const InputDecoration(
-              hintText: 'API key',
-              labelText: 'Cloud API Key',
+              hintText: 'API Key（可选）',
+              labelText: '云端 API Key',
             ),
             obscureText: true,
           ),
           const SizedBox(height: 16),
           Text(
-            'Your API key is stored securely on your device '
-            'and never sent to our servers.',
+            'API Key 会安全地保存在设备上，不会发送到 NavixMind 服务器。',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: NavixTheme.textTertiary,
             ),

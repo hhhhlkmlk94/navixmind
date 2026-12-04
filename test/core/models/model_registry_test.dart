@@ -8,8 +8,8 @@ void main() {
     }
   });
 
-  test('only cloud models ship in the built-in registry', () {
-    expect(ModelRegistry.cloudModels, isNotEmpty);
+  test('cloud model names are supplied by the selected API endpoint', () {
+    expect(ModelRegistry.allModels, isEmpty);
     expect(ModelRegistry.offlineModels, isEmpty);
   });
 

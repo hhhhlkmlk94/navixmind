@@ -704,7 +704,7 @@ void main() {
 
       final apiKeyRequest = JsonRpcRequest(
         method: 'set_api_key',
-        params: {'api_key': 'claude-key'},
+        params: {'api_key': 'test-key'},
       );
 
       expect(mentioraRequest.method, isNot(equals(apiKeyRequest.method)));

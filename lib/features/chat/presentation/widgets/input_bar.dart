@@ -226,7 +226,7 @@ class _InputBarState extends State<InputBar> {
               _IconButton(
                 icon: NavixTheme.iconAdd,
                 onPressed: widget.enabled ? _pickFiles : null,
-                tooltip: 'Add file',
+                tooltip: '添加文件',
               ),
 
               const SizedBox(width: 8),
@@ -269,7 +269,7 @@ class _InputBarState extends State<InputBar> {
                   : _IconButton(
                       icon: NavixTheme.iconSend,
                       onPressed: widget.enabled ? _onSubmit : null,
-                      tooltip: 'Send',
+                      tooltip: '发送',
                       primary: true,
                     ),
             ],

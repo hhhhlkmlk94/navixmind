@@ -302,7 +302,7 @@ void main() {
     test('records API usage', () async {
       final now = DateTime.now();
       final usage = ApiUsage()
-        ..model = 'claude-sonnet-4-20250514'
+        ..model = 'provider/model-standard'
         ..inputTokens = 1000
         ..outputTokens = 500
         ..date = DateTime(now.year, now.month, now.day)
@@ -315,14 +315,14 @@ void main() {
       expect(usage.id, isPositive);
     });
 
-    test('calculates total cost for period', () async {
+    test('sums stored usage amounts for period', () async {
       final now = DateTime.now();
       final todayStart = DateTime(now.year, now.month, now.day);
 
       await isar.writeTxn(() async {
         for (var i = 0; i < 5; i++) {
           await isar.apiUsages.put(ApiUsage()
-            ..model = 'claude-sonnet-4-20250514'
+            ..model = 'provider/model-standard'
             ..inputTokens = 100
             ..outputTokens = 50
             ..date = todayStart
@@ -345,34 +345,34 @@ void main() {
 
       await isar.writeTxn(() async {
         await isar.apiUsages.put(ApiUsage()
-          ..model = 'claude-3-opus'
+          ..model = 'provider/model-large'
           ..inputTokens = 100
           ..outputTokens = 50
           ..date = today
           ..estimatedCostUsd = 0.05);
 
         await isar.apiUsages.put(ApiUsage()
-          ..model = 'claude-3-sonnet'
+          ..model = 'provider/model-standard'
           ..inputTokens = 100
           ..outputTokens = 50
           ..date = today
           ..estimatedCostUsd = 0.01);
 
         await isar.apiUsages.put(ApiUsage()
-          ..model = 'claude-3-haiku'
+          ..model = 'provider/model-light'
           ..inputTokens = 100
           ..outputTokens = 50
           ..date = today
           ..estimatedCostUsd = 0.001);
       });
 
-      final opusUsage = await isar.apiUsages
+      final largeModelUsage = await isar.apiUsages
           .filter()
-          .modelEqualTo('claude-3-opus')
+          .modelEqualTo('provider/model-large')
           .findAll();
 
-      expect(opusUsage.length, equals(1));
-      expect(opusUsage.first.estimatedCostUsd, equals(0.05));
+      expect(largeModelUsage.length, equals(1));
+      expect(largeModelUsage.first.estimatedCostUsd, equals(0.05));
     });
   });
 

@@ -211,14 +211,12 @@ class CostManager {
   }) async {
     if (_isar == null) return;
 
-    final cost = _calculateCost(model, inputTokens, outputTokens);
-
     final usage = ApiUsage()
       ..date = DateTime.now()
       ..model = model
       ..inputTokens = inputTokens
       ..outputTokens = outputTokens
-      ..estimatedCostUsd = cost;
+      ..estimatedCostUsd = 0;
 
     await _isar!.writeTxn(() async {
       await _isar!.apiUsages.put(usage);
@@ -226,30 +224,6 @@ class CostManager {
 
     // Check if we've crossed any thresholds after recording
     await checkAllLimits();
-  }
-
-  /// Calculate cost based on model and tokens
-  double _calculateCost(String model, int inputTokens, int outputTokens) {
-    // Pricing per 1K tokens (as of spec date)
-    double inputRate;
-    double outputRate;
-
-    if (model.contains('opus')) {
-      inputRate = 0.015; // $15 per 1M tokens
-      outputRate = 0.075; // $75 per 1M tokens
-    } else if (model.contains('sonnet')) {
-      inputRate = 0.003; // $3 per 1M tokens
-      outputRate = 0.015; // $15 per 1M tokens
-    } else if (model.contains('haiku')) {
-      inputRate = 0.00025; // $0.25 per 1M tokens
-      outputRate = 0.00125; // $1.25 per 1M tokens
-    } else {
-      // Default to Sonnet pricing
-      inputRate = 0.003;
-      outputRate = 0.015;
-    }
-
-    return (inputTokens / 1000 * inputRate) + (outputTokens / 1000 * outputRate);
   }
 
   /// Get the user's preferred model setting

@@ -13,8 +13,7 @@ class TestableStorageService {
   TestableStorageService(this._storage);
 
   // Keys (same as actual StorageService)
-  static const _keyApiKey = 'claude_api_key';
-  static const _keyApiProvider = 'cloud_api_provider';
+  static const _keyApiKey = 'cloud_api_key';
   static const _keyApiBaseUrl = 'cloud_api_base_url';
   static const _keyApiModel = 'cloud_api_model';
   static const _keyGoogleRefreshToken = 'google_refresh_token';
@@ -22,7 +21,7 @@ class TestableStorageService {
   static const _keyMonthlyLimit = 'monthly_cost_limit';
   static const _keyLimitEnabled = 'cost_limit_enabled';
 
-  /// Store Claude API key securely
+  /// Store cloud API key securely
   Future<void> setApiKey(String key) async {
     await _storage.write(key: _keyApiKey, value: key);
   }
@@ -43,16 +42,13 @@ class TestableStorageService {
   }
 
   Future<void> setCloudApiConfig(
-      {required String provider,
-      required String baseUrl,
+      {required String baseUrl,
       required String model}) async {
-    await _storage.write(key: _keyApiProvider, value: provider);
     await _storage.write(key: _keyApiBaseUrl, value: baseUrl);
     await _storage.write(key: _keyApiModel, value: model);
   }
 
   Future<Map<String, String>> getCloudApiConfig() async => {
-        'provider': await _storage.read(key: _keyApiProvider) ?? 'anthropic',
         'baseUrl': await _storage.read(key: _keyApiBaseUrl) ??
             'https://api.openai.com/v1',
         'model': await _storage.read(key: _keyApiModel) ?? '',
@@ -127,35 +123,35 @@ void main() {
     group('setApiKey', () {
       test('stores API key in secure storage', () async {
         when(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: 'sk-ant-test-key-123',
             )).thenAnswer((_) async {});
 
         await storageService.setApiKey('sk-ant-test-key-123');
 
         verify(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: 'sk-ant-test-key-123',
             )).called(1);
       });
 
       test('stores empty string API key', () async {
         when(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: '',
             )).thenAnswer((_) async {});
 
         await storageService.setApiKey('');
 
         verify(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: '',
             )).called(1);
       });
 
       test('overwrites existing API key', () async {
         when(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: any(named: 'value'),
             )).thenAnswer((_) async {});
 
@@ -163,11 +159,11 @@ void main() {
         await storageService.setApiKey('new-key');
 
         verify(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: 'old-key',
             )).called(1);
         verify(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: 'new-key',
             )).called(1);
       });
@@ -175,14 +171,14 @@ void main() {
       test('handles special characters in API key', () async {
         const specialKey = 'sk-ant-!@#\$%^&*()_+-=[]{}|;:,.<>?';
         when(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: specialKey,
             )).thenAnswer((_) async {});
 
         await storageService.setApiKey(specialKey);
 
         verify(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: specialKey,
             )).called(1);
       });
@@ -190,14 +186,14 @@ void main() {
       test('handles very long API key', () async {
         final longKey = 'sk-ant-${'x' * 1000}';
         when(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: longKey,
             )).thenAnswer((_) async {});
 
         await storageService.setApiKey(longKey);
 
         verify(() => mockStorage.write(
-              key: 'claude_api_key',
+              key: 'cloud_api_key',
               value: longKey,
             )).called(1);
       });
@@ -205,17 +201,17 @@ void main() {
 
     group('getApiKey', () {
       test('returns stored API key', () async {
-        when(() => mockStorage.read(key: 'claude_api_key'))
+        when(() => mockStorage.read(key: 'cloud_api_key'))
             .thenAnswer((_) async => 'sk-ant-test-key-123');
 
         final result = await storageService.getApiKey();
 
         expect(result, equals('sk-ant-test-key-123'));
-        verify(() => mockStorage.read(key: 'claude_api_key')).called(1);
+        verify(() => mockStorage.read(key: 'cloud_api_key')).called(1);
       });
 
       test('returns null when no API key is stored', () async {
-        when(() => mockStorage.read(key: 'claude_api_key'))
+        when(() => mockStorage.read(key: 'cloud_api_key'))
             .thenAnswer((_) async => null);
 
         final result = await storageService.getApiKey();
@@ -224,7 +220,7 @@ void main() {
       });
 
       test('returns empty string when empty string was stored', () async {
-        when(() => mockStorage.read(key: 'claude_api_key'))
+        when(() => mockStorage.read(key: 'cloud_api_key'))
             .thenAnswer((_) async => '');
 
         final result = await storageService.getApiKey();
@@ -235,17 +231,17 @@ void main() {
 
     group('hasApiKey', () {
       test('returns true when API key exists', () async {
-        when(() => mockStorage.containsKey(key: 'claude_api_key'))
+        when(() => mockStorage.containsKey(key: 'cloud_api_key'))
             .thenAnswer((_) async => true);
 
         final result = await storageService.hasApiKey();
 
         expect(result, isTrue);
-        verify(() => mockStorage.containsKey(key: 'claude_api_key')).called(1);
+        verify(() => mockStorage.containsKey(key: 'cloud_api_key')).called(1);
       });
 
       test('returns false when API key does not exist', () async {
-        when(() => mockStorage.containsKey(key: 'claude_api_key'))
+        when(() => mockStorage.containsKey(key: 'cloud_api_key'))
             .thenAnswer((_) async => false);
 
         final result = await storageService.hasApiKey();
@@ -256,16 +252,16 @@ void main() {
 
     group('deleteApiKey', () {
       test('deletes API key from storage', () async {
-        when(() => mockStorage.delete(key: 'claude_api_key'))
+        when(() => mockStorage.delete(key: 'cloud_api_key'))
             .thenAnswer((_) async {});
 
         await storageService.deleteApiKey();
 
-        verify(() => mockStorage.delete(key: 'claude_api_key')).called(1);
+        verify(() => mockStorage.delete(key: 'cloud_api_key')).called(1);
       });
 
       test('succeeds even when API key does not exist', () async {
-        when(() => mockStorage.delete(key: 'claude_api_key'))
+        when(() => mockStorage.delete(key: 'cloud_api_key'))
             .thenAnswer((_) async {});
 
         await expectLater(storageService.deleteApiKey(), completes);
@@ -274,45 +270,35 @@ void main() {
   });
 
   group('StorageService Cloud API config', () {
-    test('defaults to Anthropic and provides a default OpenAI base URL',
+    test('defaults to the OpenAI-compatible endpoint without a fixed model',
         () async {
-      when(() => mockStorage.read(key: 'cloud_api_provider'))
-          .thenAnswer((_) async => null);
       when(() => mockStorage.read(key: 'cloud_api_base_url'))
           .thenAnswer((_) async => null);
       when(() => mockStorage.read(key: 'cloud_api_model'))
           .thenAnswer((_) async => null);
 
       expect(await storageService.getCloudApiConfig(), {
-        'provider': 'anthropic',
         'baseUrl': 'https://api.openai.com/v1',
         'model': '',
       });
     });
 
-    test('persists provider, endpoint, and model selection', () async {
-      when(() => mockStorage.write(
-          key: 'cloud_api_provider',
-          value: 'openai_compatible')).thenAnswer((_) async {});
+    test('persists endpoint and fetched model ID', () async {
       when(() => mockStorage.write(
           key: 'cloud_api_base_url',
           value: 'https://api.example/v1')).thenAnswer((_) async {});
       when(() => mockStorage.write(key: 'cloud_api_model', value: 'model-id'))
           .thenAnswer((_) async {});
-      when(() => mockStorage.read(key: 'cloud_api_provider'))
-          .thenAnswer((_) async => 'openai_compatible');
       when(() => mockStorage.read(key: 'cloud_api_base_url'))
           .thenAnswer((_) async => 'https://api.example/v1');
       when(() => mockStorage.read(key: 'cloud_api_model'))
           .thenAnswer((_) async => 'model-id');
 
       await storageService.setCloudApiConfig(
-        provider: 'openai_compatible',
         baseUrl: 'https://api.example/v1',
         model: 'model-id',
       );
       expect(await storageService.getCloudApiConfig(), {
-        'provider': 'openai_compatible',
         'baseUrl': 'https://api.example/v1',
         'model': 'model-id',
       });
@@ -805,12 +791,12 @@ void main() {
       const apiKey = 'sk-ant-api-key-12345';
 
       when(() => mockStorage.write(
-            key: 'claude_api_key',
+            key: 'cloud_api_key',
             value: apiKey,
           )).thenAnswer((_) async {});
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenAnswer((_) async => apiKey);
-      when(() => mockStorage.containsKey(key: 'claude_api_key'))
+      when(() => mockStorage.containsKey(key: 'cloud_api_key'))
           .thenAnswer((_) async => true);
 
       // Set the key
@@ -826,11 +812,11 @@ void main() {
     });
 
     test('delete and verify API key workflow', () async {
-      when(() => mockStorage.delete(key: 'claude_api_key'))
+      when(() => mockStorage.delete(key: 'cloud_api_key'))
           .thenAnswer((_) async {});
-      when(() => mockStorage.containsKey(key: 'claude_api_key'))
+      when(() => mockStorage.containsKey(key: 'cloud_api_key'))
           .thenAnswer((_) async => false);
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenAnswer((_) async => null);
 
       // Delete the key
@@ -905,7 +891,7 @@ void main() {
 
     test('clearAll removes all data', () async {
       when(() => mockStorage.deleteAll()).thenAnswer((_) async {});
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenAnswer((_) async => null);
       when(() => mockStorage.read(key: 'google_refresh_token'))
           .thenAnswer((_) async => null);
@@ -935,18 +921,18 @@ void main() {
 
     test('multiple storage keys are independent', () async {
       when(() => mockStorage.write(
-            key: 'claude_api_key',
+            key: 'cloud_api_key',
             value: 'api-key',
           )).thenAnswer((_) async {});
       when(() => mockStorage.write(
             key: 'google_refresh_token',
             value: 'refresh-token',
           )).thenAnswer((_) async {});
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenAnswer((_) async => 'api-key');
       when(() => mockStorage.read(key: 'google_refresh_token'))
           .thenAnswer((_) async => 'refresh-token');
-      when(() => mockStorage.delete(key: 'claude_api_key'))
+      when(() => mockStorage.delete(key: 'cloud_api_key'))
           .thenAnswer((_) async {});
 
       // Set both tokens
@@ -962,7 +948,7 @@ void main() {
       await storageService.deleteApiKey();
 
       // Update mock for deleted API key
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenAnswer((_) async => null);
 
       // API key is gone but refresh token remains
@@ -975,7 +961,7 @@ void main() {
   group('StorageService Error handling', () {
     test('handles storage write exception', () async {
       when(() => mockStorage.write(
-            key: 'claude_api_key',
+            key: 'cloud_api_key',
             value: any(named: 'value'),
           )).thenThrow(Exception('Storage write failed'));
 
@@ -986,7 +972,7 @@ void main() {
     });
 
     test('handles storage read exception', () async {
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenThrow(Exception('Storage read failed'));
 
       expect(
@@ -996,7 +982,7 @@ void main() {
     });
 
     test('handles storage delete exception', () async {
-      when(() => mockStorage.delete(key: 'claude_api_key'))
+      when(() => mockStorage.delete(key: 'cloud_api_key'))
           .thenThrow(Exception('Storage delete failed'));
 
       expect(
@@ -1006,7 +992,7 @@ void main() {
     });
 
     test('handles storage containsKey exception', () async {
-      when(() => mockStorage.containsKey(key: 'claude_api_key'))
+      when(() => mockStorage.containsKey(key: 'cloud_api_key'))
           .thenThrow(Exception('Storage containsKey failed'));
 
       expect(
@@ -1028,7 +1014,7 @@ void main() {
 
   group('StorageService Concurrent operations', () {
     test('handles multiple concurrent reads', () async {
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenAnswer((_) async => 'api-key');
       when(() => mockStorage.read(key: 'google_refresh_token'))
           .thenAnswer((_) async => 'refresh-token');
@@ -1072,7 +1058,7 @@ void main() {
 
       // Verify all writes happened
       verify(() => mockStorage.write(
-            key: 'claude_api_key',
+            key: 'cloud_api_key',
             value: 'api-key',
           )).called(1);
       verify(() => mockStorage.write(
@@ -1129,10 +1115,10 @@ void main() {
     test('handles unicode characters in values', () async {
       const unicodeValue = 'token-\u{1F600}-\u{1F3A8}-\u{1F680}';
       when(() => mockStorage.write(
-            key: 'claude_api_key',
+            key: 'cloud_api_key',
             value: unicodeValue,
           )).thenAnswer((_) async {});
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenAnswer((_) async => unicodeValue);
 
       await storageService.setApiKey(unicodeValue);
@@ -1144,10 +1130,10 @@ void main() {
     test('handles newlines in values', () async {
       const multilineValue = 'line1\nline2\nline3';
       when(() => mockStorage.write(
-            key: 'claude_api_key',
+            key: 'cloud_api_key',
             value: multilineValue,
           )).thenAnswer((_) async {});
-      when(() => mockStorage.read(key: 'claude_api_key'))
+      when(() => mockStorage.read(key: 'cloud_api_key'))
           .thenAnswer((_) async => multilineValue);
 
       await storageService.setApiKey(multilineValue);

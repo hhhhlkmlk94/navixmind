@@ -205,7 +205,7 @@ class TestQueryTrace:
         """LLM spans are collected with correct fields."""
         trace = self._make_trace()
         trace.add_llm_span(
-            model="claude-opus-4-6",
+            model="configured-model",
             messages=[{"role": "user", "content": "hello"}],
             response=[{"type": "text", "text": "hi"}],
             input_tokens=10,
@@ -216,8 +216,8 @@ class TestQueryTrace:
         span = trace._spans[0]
         assert span["span_type"] == "llm"
         assert span["name"] == "llm.call"
-        assert span["model"] == "claude-opus-4-6"
-        assert span["provider"] == "anthropic"
+        assert span["model"] == "configured-model"
+        assert span["provider"] == "openai_compatible"
         assert span["input_tokens"] == 10
         assert span["output_tokens"] == 5
         assert span["duration_ms"] == 500
@@ -381,7 +381,7 @@ class TestSpanToEvent:
             "span_id": "span-123",
             "name": "llm.call",
             "model": "claude-sonnet-4-5-20241022",
-            "provider": "anthropic",
+            "provider": "openai_compatible",
             "input": '{"messages": []}',
             "output": '{"text": "hi"}',
             "input_tokens": 50,
@@ -395,7 +395,7 @@ class TestSpanToEvent:
         assert event["name"] == "llm.call"
         assert event["type"] == "llm"
         assert event["model"] == "claude-sonnet-4-5-20241022"
-        assert event["provider"] == "anthropic"
+        assert event["provider"] == "openai_compatible"
         import uuid
         assert uuid.UUID(event["thread_id"]).version == 7
         assert event["thread_id"] == trace._thread_id
@@ -430,7 +430,7 @@ class TestSpanToEvent:
             "span_id": "span-err",
             "name": "llm.call",
             "model": "m",
-            "provider": "anthropic",
+            "provider": "openai_compatible",
             "input": "",
             "output": "",
             "duration_ms": 0,
@@ -453,7 +453,7 @@ class TestSpanToEvent:
             "span_id": "s",
             "name": "llm.call",
             "model": "m",
-            "provider": "anthropic",
+            "provider": "openai_compatible",
             "input": "",
             "output": "",
             "duration_ms": 0,
@@ -734,12 +734,14 @@ class TestAgentTracingIntegration:
         from navixmind.agent import process_query
 
         original_key = navixmind.agent._api_key
+        original_config = dict(navixmind.agent._api_config)
         navixmind.agent._api_key = "test-key"
+        navixmind.agent.set_api_config("https://api.example/v1", "test-model")
 
         try:
             with patch('navixmind.agent.get_bridge') as mock_bridge, \
                  patch('navixmind.agent.get_session') as mock_session, \
-                 patch('navixmind.agent.ClaudeClient') as mock_client_class, \
+                 patch('navixmind.agent.OpenAICompatibleClient') as mock_client_class, \
                  patch('navixmind.agent.TracingManager') as MockTM:
 
                 mock_bridge.return_value = Mock()
@@ -773,3 +775,4 @@ class TestAgentTracingIntegration:
                    (call_kwargs[0] if call_kwargs[0] else None)
         finally:
             navixmind.agent._api_key = original_key
+            navixmind.agent._api_config = original_config

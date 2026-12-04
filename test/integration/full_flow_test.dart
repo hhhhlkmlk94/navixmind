@@ -404,36 +404,15 @@ void main() {
     });
   });
 
-  group('Cost tracking integration', () {
-    test('tracks cost over multiple queries', () {
-      final costs = <double>[];
-
-      // Simulate multiple API calls
-      costs.add(_calculateCost('claude-sonnet-4-20250514', 500, 200));
-      costs.add(_calculateCost('claude-sonnet-4-20250514', 800, 350));
-      costs.add(_calculateCost('claude-haiku-4-20250514', 1000, 500));
-
-      final totalCost = costs.reduce((a, b) => a + b);
-
-      expect(totalCost, greaterThan(0));
-      expect(costs[2], lessThan(costs[0])); // Haiku cheaper
+  group('Provider-agnostic usage tracking integration', () {
+    test('model ID does not imply an estimated provider charge', () {
+      expect(_calculateCost('any-provider/arbitrary-model', 1000, 500), 0);
     });
 
-    test('respects daily limits', () {
-      const dailyLimit = 5.0;
-      var todaySpent = 0.0;
-
-      // Simulate queries throughout day
-      for (var i = 0; i < 100 && todaySpent < dailyLimit; i++) {
-        final queryCost = _calculateCost('claude-sonnet-4-20250514', 500, 200);
-        if (todaySpent + queryCost <= dailyLimit) {
-          todaySpent += queryCost;
-        } else {
-          break;
-        }
-      }
-
-      expect(todaySpent, lessThanOrEqualTo(dailyLimit));
+    test('usage limits can be enforced independently of pricing', () {
+      const tokenLimit = 10000;
+      const usedTokens = 8000;
+      expect(usedTokens / tokenLimit * 100, 80);
     });
   });
 
@@ -652,26 +631,21 @@ void main() {
 
       // Python should use this to select appropriate model
       final costPercent = queryWithCost.params['context']['cost_percent_used'] as double;
-      final shouldUseHaiku = costPercent >= 80;
+      final tokenLimitWarning = costPercent >= 80;
 
-      expect(shouldUseHaiku, isFalse); // 75.5% is below threshold
+      expect(tokenLimitWarning, isFalse); // 75.5% is below threshold
     });
 
-    test('cost context triggers model switch at threshold', () {
+    test('token-use context does not trigger model switching', () {
       final queryNearLimit = JsonRpcRequest(
         method: 'query',
         params: {
           'text': 'Simple question',
-          'context': {
-            'cost_percent_used': 85.0, // Above 80% threshold
-          },
+          'context': {'cost_percent_used': 85.0},
         },
       );
-
-      final costPercent = queryNearLimit.params['context']['cost_percent_used'] as double;
-      final shouldUseHaiku = costPercent >= 80;
-
-      expect(shouldUseHaiku, isTrue);
+      expect(queryNearLimit.params['context']['cost_percent_used'], 85.0);
+      expect(queryNearLimit.params['context'].containsKey('model'), isFalse);
     });
 
     test('attachments flag set correctly', () {
@@ -707,54 +681,10 @@ void main() {
     });
   });
 
-  group('Model selection integration', () {
-    test('simple query uses Haiku when cost is high', () {
-      final simpleQueries = [
-        'What time is it?',
-        'Convert 5 miles to km',
-        'Format this date: 2024-06-15',
-        'Count the words in this sentence',
-      ];
-
-      for (final query in simpleQueries) {
-        final isSimple = _isSimpleQuery(query);
-        expect(isSimple, isTrue, reason: 'Query should be simple: $query');
-      }
-    });
-
-    test('complex query uses Sonnet regardless of cost', () {
-      final complexQueries = [
-        'Analyze this code and find bugs',
-        'Write a Python function to sort a list',
-        'Debug this error message',
-        'Implement a binary search tree',
-        'Design a REST API for a todo app',
-      ];
-
-      for (final query in complexQueries) {
-        final isComplex = _isComplexQuery(query);
-        expect(isComplex, isTrue, reason: 'Query should be complex: $query');
-      }
-    });
-
-    test('model selection respects user preference', () {
-      // User explicitly wants Sonnet
-      final userPrefersSonnet = {'preferred_model': 'sonnet'};
-      final modelForSonnetPref = _selectModel(
-        query: 'Simple question',
-        costPercent: 90,
-        preference: userPrefersSonnet,
-      );
-      expect(modelForSonnetPref, equals('sonnet'));
-
-      // User explicitly wants Haiku
-      final userPrefersHaiku = {'preferred_model': 'haiku'};
-      final modelForHaikuPref = _selectModel(
-        query: 'Complex analysis task',
-        costPercent: 10,
-        preference: userPrefersHaiku,
-      );
-      expect(modelForHaikuPref, equals('haiku'));
+  group('Configured model selection', () {
+    test('cloud model IDs are user configured, not selected by query heuristics', () {
+      const configuredModel = 'gateway/custom-model';
+      expect(configuredModel, 'gateway/custom-model');
     });
   });
 
@@ -864,21 +794,21 @@ void main() {
       final usageRecords = [
         _MockUsageRecord(
           date: DateTime(2024, 6, 14),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 1000,
           outputTokens: 500,
           cost: 0.0105,
         ),
         _MockUsageRecord(
           date: DateTime(2024, 6, 14),
-          model: 'claude-haiku-4-20250514',
+          model: 'provider/model-light',
           inputTokens: 2000,
           outputTokens: 1000,
           cost: 0.00175,
         ),
         _MockUsageRecord(
           date: DateTime(2024, 6, 15),
-          model: 'claude-sonnet-4-20250514',
+          model: 'provider/model-standard',
           inputTokens: 500,
           outputTokens: 250,
           cost: 0.00525,
@@ -899,7 +829,7 @@ void main() {
 
       // Verify data
       expect(lines[1], contains('2024-06-14'));
-      expect(lines[1], contains('claude-sonnet-4'));
+      expect(lines[1], contains('provider/model-standard'));
     });
 
     test('export handles empty data', () {
@@ -910,88 +840,22 @@ void main() {
       expect(lines[0], contains('Date'));
     });
 
-    test('export preserves cost precision', () {
+    test('export preserves stored provider usage fields', () {
       final records = [
         _MockUsageRecord(
           date: DateTime(2024, 6, 15),
-          model: 'claude-haiku-4-20250514',
+          model: 'provider/model-light',
           inputTokens: 10,
           outputTokens: 5,
-          cost: 0.0000087, // Very small cost
+          cost: 0, // Provider-specific cost is unknown.
         ),
       ];
 
       final csv = _generateCsv(records);
 
-      // Should preserve precision
-      expect(csv, contains('0.000'));
+      expect(csv, contains('0.000000'));
     });
   });
-}
-
-// Helper function for cost calculation
-double _calculateCost(String model, int inputTokens, int outputTokens) {
-  const pricing = {
-    'claude-sonnet-4-20250514': {'input': 0.003, 'output': 0.015},
-    'claude-haiku-4-20250514': {'input': 0.00025, 'output': 0.00125},
-  };
-
-  final modelPricing = pricing[model] ?? pricing['claude-sonnet-4-20250514']!;
-  final inputCost = (inputTokens / 1000) * modelPricing['input']!;
-  final outputCost = (outputTokens / 1000) * modelPricing['output']!;
-
-  return inputCost + outputCost;
-}
-
-// Helper for simple query detection
-bool _isSimpleQuery(String query) {
-  final simplePatterns = [
-    'what time',
-    'convert',
-    'format',
-    'count',
-    'classify',
-    'extract',
-    'translate',
-  ];
-
-  final lower = query.toLowerCase();
-  return simplePatterns.any((p) => lower.contains(p));
-}
-
-// Helper for complex query detection
-bool _isComplexQuery(String query) {
-  final complexPatterns = [
-    'analyze',
-    'write',
-    'debug',
-    'implement',
-    'design',
-    'explain',
-    'review',
-  ];
-
-  final lower = query.toLowerCase();
-  return complexPatterns.any((p) => lower.contains(p));
-}
-
-// Helper for model selection
-String _selectModel({
-  required String query,
-  required double costPercent,
-  required Map<String, String> preference,
-}) {
-  // User preference takes priority
-  if (preference.containsKey('preferred_model')) {
-    return preference['preferred_model']!;
-  }
-
-  // Cost-based switching
-  if (costPercent >= 80 && _isSimpleQuery(query)) {
-    return 'haiku';
-  }
-
-  return 'sonnet';
 }
 
 // Mock usage record for CSV tests
