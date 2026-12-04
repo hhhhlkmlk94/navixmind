@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -22,12 +23,37 @@ class MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Timer? longPressTimer;
+    Offset? pointerDownPosition;
+
     return Semantics(
       label: _accessibilityLabel,
       hint: '长按复制',
       excludeSemantics: true,
-      child: GestureDetector(
-        onLongPress: () => _showContextMenu(context),
+      child: Listener(
+        onPointerDown: (event) {
+          pointerDownPosition = event.position;
+          longPressTimer?.cancel();
+          longPressTimer = Timer(const Duration(milliseconds: 500), () {
+            if (context.mounted) _showContextMenu(context);
+          });
+        },
+        onPointerMove: (event) {
+          final start = pointerDownPosition;
+          if (start != null &&
+              (event.position - start).distance > 18) {
+            longPressTimer?.cancel();
+            pointerDownPosition = null;
+          }
+        },
+        onPointerUp: (_) {
+          longPressTimer?.cancel();
+          pointerDownPosition = null;
+        },
+        onPointerCancel: (_) {
+          longPressTimer?.cancel();
+          pointerDownPosition = null;
+        },
         child: Row(
           mainAxisAlignment: _alignment,
           crossAxisAlignment: CrossAxisAlignment.start,
