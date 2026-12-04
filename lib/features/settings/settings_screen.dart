@@ -1053,7 +1053,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('GGUF 导入失败：$error')),
+          SnackBar(
+            content: Text(
+              'GGUF 导入失败：${LocalLLMService.describeGgufImportError(error)}',
+            ),
+          ),
         );
       }
     }

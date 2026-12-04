@@ -30,6 +30,17 @@ void main() {
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
+  test('explains insufficient device storage during import', () {
+    const error = FileSystemException(
+      'writeFrom failed',
+      '/data/user/0/ai.navixmind/app_flutter/gguf_models/model.partial',
+      OSError('No space left on device', 28),
+    );
+    final message = LocalLLMService.describeGgufImportError(error);
+    expect(message, contains('存储空间不足'));
+    expect(message, contains('释放'));
+  });
+
   test('rejects invalid GGUF headers', () async {
     final file = File('${temp.path}/invalid.gguf');
     await file.writeAsBytes(List.filled(64, 0));

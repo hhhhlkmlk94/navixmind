@@ -20,6 +20,17 @@ class LocalLLMService {
   LocalLLMService._();
 
   @visibleForTesting
+  static String describeGgufImportError(Object error) {
+    if (error is FileSystemException &&
+        (error.osError?.errorCode == 28 ||
+            (error.message ?? '').toLowerCase().contains('no space left'))) {
+      return '模型保存位置的可用空间不足，无法复制完整模型。此空间可能与手机显示的总剩余空间不同；请清理 NavixMind 的模型/缓存文件，或选择较小的 GGUF 模型后重试。';
+    }
+    if (error is FormatException) return error.message;
+    return error.toString();
+  }
+
+  @visibleForTesting
   factory LocalLLMService.forTesting({
     required Directory modelsDir,
     required Future<String?> Function() getPersistedStates,
@@ -80,6 +91,14 @@ class LocalLLMService {
 
   Future<Directory> getModelsDirectory() async {
     if (_modelsDirOverride != null) return _modelsDirOverride!;
+    // Large model files belong in the app-specific external files volume,
+    // rather than app_flutter's private data area. This remains scoped to the
+    // app (no broad storage permission required) and is usually backed by the
+    // device's user-visible storage quota.
+    final externalDir = await getExternalStorageDirectory();
+    if (externalDir != null) {
+      return Directory('${externalDir.path}/gguf_models');
+    }
     final appDir = await getApplicationDocumentsDirectory();
     return Directory('${appDir.path}/gguf_models');
   }
@@ -179,7 +198,11 @@ class LocalLLMService {
       }
       await temporary.rename(destination.path);
     } catch (_) {
-      if (await temporary.exists()) await temporary.delete();
+      try {
+        if (await temporary.exists()) await temporary.delete();
+      } catch (cleanupError) {
+        debugPrint('[LocalLLM] Could not remove partial GGUF file: $cleanupError');
+      }
       rethrow;
     }
     final importedSize = await destination.length();
