@@ -273,7 +273,7 @@ void main() {
         )));
 
         final semantics = tester.getSemantics(find.byType(MessageBubble));
-        expect(semantics.hint, 'Long press to copy',
+        expect(semantics.hint, '长按复制',
             reason: '$role should have long press hint');
       }
     });
@@ -393,7 +393,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text('复制'), findsOneWidget);
     });
 
     testWidgets('tapping copy dismisses bottom sheet', (tester) async {
@@ -409,10 +409,10 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Copy'));
+      await tester.tap(find.text('复制'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Copy'), findsNothing);
+      expect(find.text('复制'), findsNothing);
     });
 
     testWidgets('long press on error message shows copy', (tester) async {
@@ -429,7 +429,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text('复制'), findsOneWidget);
     });
 
     testWidgets('long press on system message shows copy', (tester) async {
@@ -445,7 +445,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text('复制'), findsOneWidget);
     });
 
     testWidgets('copy option appears in bottom sheet via role indicator', (tester) async {
@@ -463,7 +463,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify the copy option appears in a ListTile in the bottom sheet
-      expect(find.widgetWithText(ListTile, 'Copy'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, '复制'), findsOneWidget);
     });
   });
 

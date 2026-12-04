@@ -135,7 +135,7 @@ void main() {
             )).called(1);
       });
 
-      test('stores empty string API key', () async {
+      test('stores empty string API Key（可选）, () async {
         when(() => mockStorage.write(
               key: 'cloud_api_key',
               value: '',
@@ -149,7 +149,7 @@ void main() {
             )).called(1);
       });
 
-      test('overwrites existing API key', () async {
+      test('overwrites existing API Key（可选）, () async {
         when(() => mockStorage.write(
               key: 'cloud_api_key',
               value: any(named: 'value'),
@@ -168,7 +168,7 @@ void main() {
             )).called(1);
       });
 
-      test('handles special characters in API key', () async {
+      test('handles special characters in API Key（可选）, () async {
         const specialKey = 'sk-ant-!@#\$%^&*()_+-=[]{}|;:,.<>?';
         when(() => mockStorage.write(
               key: 'cloud_api_key',
@@ -183,7 +183,7 @@ void main() {
             )).called(1);
       });
 
-      test('handles very long API key', () async {
+      test('handles very long API Key（可选）, () async {
         final longKey = 'sk-ant-${'x' * 1000}';
         when(() => mockStorage.write(
               key: 'cloud_api_key',
@@ -200,7 +200,7 @@ void main() {
     });
 
     group('getApiKey', () {
-      test('returns stored API key', () async {
+      test('returns stored API Key（可选）, () async {
         when(() => mockStorage.read(key: 'cloud_api_key'))
             .thenAnswer((_) async => 'sk-ant-test-key-123');
 

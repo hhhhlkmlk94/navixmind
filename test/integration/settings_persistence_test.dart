@@ -228,7 +228,7 @@ void main() {
   });
 
   group('API key settings', () {
-    test('securely stores API key', () async {
+    test('securely stores API Key（可选）, () async {
       const apiKey = 'sk-ant-test-12345678901234567890';
 
       await isar.writeTxn(() async {
@@ -245,7 +245,7 @@ void main() {
       expect(loaded!.value, equals(apiKey));
     });
 
-    test('updates API key', () async {
+    test('updates API Key（可选）, () async {
       // Initial key
       await isar.writeTxn(() async {
         await isar.settings.put(Setting()
@@ -272,7 +272,7 @@ void main() {
       expect(updated!.value, equals('new-key'));
     });
 
-    test('removes API key', () async {
+    test('removes API Key（可选）, () async {
       await isar.writeTxn(() async {
         await isar.settings.put(Setting()
           ..key = 'cloud_api_key'

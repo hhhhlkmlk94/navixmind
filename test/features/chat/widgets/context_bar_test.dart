@@ -41,14 +41,14 @@ void main() {
       testWidgets('shows offline chip when offline', (tester) async {
         await tester.pumpWidget(createTestWidget(isOffline: true));
 
-        expect(find.text('Offline'), findsOneWidget);
+        expect(find.text('离线'), findsOneWidget);
         expect(find.text('⚠'), findsOneWidget);
       });
 
       testWidgets('does not show offline chip when online', (tester) async {
         await tester.pumpWidget(createTestWidget(isOffline: false));
 
-        expect(find.text('Offline'), findsNothing);
+        expect(find.text('离线'), findsNothing);
       });
 
       testWidgets('offline chip has warning color', (tester) async {
@@ -127,7 +127,7 @@ void main() {
           onConnectGoogle: () {},
         ));
 
-        expect(find.text('Connect Google'), findsOneWidget);
+        expect(find.text('连接 Google'), findsOneWidget);
       });
 
       testWidgets('shows connect Google chip when not connected in Email mode', (tester) async {
@@ -137,7 +137,7 @@ void main() {
           onConnectGoogle: () {},
         ));
 
-        expect(find.text('Connect Google'), findsOneWidget);
+        expect(find.text('连接 Google'), findsOneWidget);
       });
 
       testWidgets('hides connect Google when already connected', (tester) async {
@@ -146,7 +146,7 @@ void main() {
           activeMode: 'Calendar',
         ));
 
-        expect(find.text('Connect Google'), findsNothing);
+        expect(find.text('连接 Google'), findsNothing);
       });
 
       testWidgets('hides connect Google in non-Google modes', (tester) async {
@@ -155,7 +155,7 @@ void main() {
           activeMode: 'Media',
         ));
 
-        expect(find.text('Connect Google'), findsNothing);
+        expect(find.text('连接 Google'), findsNothing);
       });
 
       testWidgets('tapping connect Google calls callback', (tester) async {
@@ -166,7 +166,7 @@ void main() {
           onConnectGoogle: () => connectCalled = true,
         ));
 
-        await tester.tap(find.text('Connect Google'));
+        await tester.tap(find.text('连接 Google'));
         await tester.pump();
 
         expect(connectCalled, isTrue);
@@ -177,13 +177,13 @@ void main() {
       testWidgets('shows single file count', (tester) async {
         await tester.pumpWidget(createTestWidget(attachedFileCount: 1));
 
-        expect(find.text('1 file'), findsOneWidget);
+        expect(find.text('1 个文件'), findsOneWidget);
       });
 
       testWidgets('shows plural file count', (tester) async {
         await tester.pumpWidget(createTestWidget(attachedFileCount: 3));
 
-        expect(find.text('3 files'), findsOneWidget);
+        expect(find.text('3 个文件'), findsOneWidget);
       });
 
       testWidgets('hides file count when zero', (tester) async {
@@ -209,10 +209,10 @@ void main() {
           onConnectGoogle: () {},
         ));
 
-        expect(find.text('Offline'), findsOneWidget);
+        expect(find.text('离线'), findsOneWidget);
         expect(find.text('Calendar'), findsOneWidget);
-        expect(find.text('Connect Google'), findsOneWidget);
-        expect(find.text('2 files'), findsOneWidget);
+        expect(find.text('连接 Google'), findsOneWidget);
+        expect(find.text('2 个文件'), findsOneWidget);
       });
 
       testWidgets('chips are horizontally scrollable', (tester) async {
@@ -237,7 +237,7 @@ void main() {
         expect(
           find.byWidgetPredicate(
             (widget) => widget is Tooltip &&
-                widget.message == 'No internet connection. Messages will be queued.',
+                widget.message == '当前没有网络连接，消息将加入队列。',
           ),
           findsOneWidget,
         );
@@ -276,25 +276,25 @@ void main() {
     testWidgets('shows calendar action pill', (tester) async {
       await tester.pumpWidget(createTestWidget(onAction: (_) {}));
 
-      expect(find.text("What's on my calendar?"), findsOneWidget);
+      expect(find.text("今天日历上有什么？"), findsOneWidget);
     });
 
     testWidgets('shows email action pill', (tester) async {
       await tester.pumpWidget(createTestWidget(onAction: (_) {}));
 
-      expect(find.text('Check emails'), findsOneWidget);
+      expect(find.text('查看邮件'), findsOneWidget);
     });
 
     testWidgets('shows summarize action pill', (tester) async {
       await tester.pumpWidget(createTestWidget(onAction: (_) {}));
 
-      expect(find.text('Summarize'), findsOneWidget);
+      expect(find.text('总结'), findsOneWidget);
     });
 
     testWidgets('shows process video action pill', (tester) async {
       await tester.pumpWidget(createTestWidget(onAction: (_) {}));
 
-      expect(find.text('Process video'), findsOneWidget);
+      expect(find.text('处理视频'), findsOneWidget);
     });
 
     testWidgets('calendar pill triggers correct action', (tester) async {
@@ -303,7 +303,7 @@ void main() {
         onAction: (action) => triggeredAction = action,
       ));
 
-      await tester.tap(find.text("What's on my calendar?"));
+      await tester.tap(find.text("今天日历上有什么？"));
       await tester.pump();
 
       expect(triggeredAction, equals('/calendar list today'));
@@ -315,7 +315,7 @@ void main() {
         onAction: (action) => triggeredAction = action,
       ));
 
-      await tester.tap(find.text('Check emails'));
+      await tester.tap(find.text('查看邮件'));
       await tester.pump();
 
       expect(triggeredAction, equals('/email list is:unread'));
@@ -327,7 +327,7 @@ void main() {
         onAction: (action) => triggeredAction = action,
       ));
 
-      await tester.tap(find.text('Summarize'));
+      await tester.tap(find.text('总结'));
       await tester.pump();
 
       expect(triggeredAction, equals('/summarize '));
@@ -341,13 +341,13 @@ void main() {
 
       // Scroll to bring "Process video" into view (it's in a horizontal ListView)
       await tester.scrollUntilVisible(
-        find.text('Process video'),
+        find.text('处理视频'),
         200, // scroll by 200 pixels at a time
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump();
 
-      await tester.tap(find.text('Process video'), warnIfMissed: false);
+      await tester.tap(find.text('处理视频'), warnIfMissed: false);
       await tester.pump();
 
       expect(triggeredAction, equals('/crop '));
@@ -364,15 +364,15 @@ void main() {
       testWidgets('action pills have semantic labels', (tester) async {
         await tester.pumpWidget(createTestWidget(onAction: (_) {}));
 
-        final semantics = tester.getSemantics(find.text("What's on my calendar?"));
-        expect(semantics.label, contains("What's on my calendar?"));
+        final semantics = tester.getSemantics(find.text("今天日历上有什么？"));
+        expect(semantics.label, contains("今天日历上有什么？"));
       });
 
       testWidgets('action pills have tap hint', (tester) async {
         await tester.pumpWidget(createTestWidget(onAction: (_) {}));
 
         final semanticsFinder = find.bySemanticsLabel(
-          RegExp(r"What's on my calendar\?"),
+          RegExp(r'今天日历上有什么？'),
         );
 
         expect(semanticsFinder, findsOneWidget);
@@ -396,7 +396,7 @@ void main() {
       );
 
       // Tapping offline chip shouldn't trigger any action (no GestureDetector wrapping)
-      await tester.tap(find.text('Offline'));
+      await tester.tap(find.text('离线'));
       await tester.pump();
 
       // No error means success - chip is not interactive

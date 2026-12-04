@@ -261,7 +261,7 @@ code2
         await tester.pumpWidget(createTestWidget(message));
 
         final semantics = tester.getSemantics(find.byType(MessageBubble));
-        expect(semantics.hint, contains('Long press to copy'));
+        expect(semantics.hint, contains('长按复制'));
       });
     });
 
@@ -288,7 +288,7 @@ code2
         await tester.pumpAndSettle();
 
         // Should show bottom sheet with Copy option
-        expect(find.text('Copy'), findsOneWidget);
+        expect(find.text('复制'), findsOneWidget);
       });
 
       testWidgets('copy option dismisses menu when tapped', (tester) async {
@@ -309,14 +309,14 @@ code2
         await tester.pumpAndSettle();
 
         // Verify Copy option appears in the modal
-        expect(find.text('Copy'), findsOneWidget);
+        expect(find.text('复制'), findsOneWidget);
 
         // Tap Copy option
-        await tester.tap(find.text('Copy'));
+        await tester.tap(find.text('复制'));
         await tester.pumpAndSettle();
 
         // Modal should be dismissed (Copy text no longer visible)
-        expect(find.text('Copy'), findsNothing);
+        expect(find.text('复制'), findsNothing);
       });
     });
 

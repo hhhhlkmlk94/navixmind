@@ -591,14 +591,14 @@ void main() {
       await tester.pumpWidget(createTestWidget());
 
       // Find the Semantics widget wrapping the add button
-      final semantics = find.bySemanticsLabel('Add file');
+      final semantics = find.bySemanticsLabel('添加文件');
       expect(semantics, findsOneWidget);
     });
 
     testWidgets('send button has accessibility label', (tester) async {
       await tester.pumpWidget(createTestWidget());
 
-      final semantics = find.bySemanticsLabel('Send');
+      final semantics = find.bySemanticsLabel('发送');
       expect(semantics, findsOneWidget);
     });
   });

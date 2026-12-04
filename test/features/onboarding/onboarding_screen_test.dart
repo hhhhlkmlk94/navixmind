@@ -89,7 +89,7 @@ void main() {
       await tester.pumpWidget(createTestWidget());
 
       expect(
-        find.textContaining('Your AI-powered console agent'),
+        find.textContaining('面向 Android 的 AI 助手'),
         findsOneWidget,
       );
     });
@@ -174,7 +174,7 @@ void main() {
       expect(find.text('欢迎使用 NavixMind'), findsOneWidget);
       expect(find.text('\u25C6'), findsOneWidget); // Diamond
       expect(
-        find.textContaining('Your AI-powered console agent'),
+        find.textContaining('面向 Android 的 AI 助手'),
         findsOneWidget,
       );
     });
@@ -189,7 +189,7 @@ void main() {
       expect(find.text('处理各类媒体'), findsOneWidget);
       expect(find.text('\u25F0'), findsOneWidget); // File icon
       expect(
-        find.textContaining('Extract text from PDFs'),
+        find.textContaining('从 PDF 提取文字'),
         findsOneWidget,
       );
     });
@@ -207,7 +207,7 @@ void main() {
       expect(find.text('连接你的服务'), findsOneWidget);
       expect(find.text('\u25EB'), findsOneWidget); // Service icon
       expect(
-        find.textContaining('Link your Google account'),
+        find.textContaining('连接 Google 账号'),
         findsOneWidget,
       );
     });
@@ -258,7 +258,7 @@ void main() {
       await tester.tap(find.text('下一步'));
       await tester.pumpAndSettle();
 
-      expect(find.text('API key'), findsOneWidget);
+      expect(find.text('API Key（可选）'), findsOneWidget);
     });
 
     testWidgets('API key field has label text', (tester) async {
@@ -319,7 +319,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Please enter your cloud API key'), findsNothing);
+      expect(find.text('API Key 不能为空'), findsNothing);
     });
 
     testWidgets('whitespace-only API key is allowed', (tester) async {
@@ -336,7 +336,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '   ');
       await tester.pump();
 
-      expect(find.text('Please enter your cloud API key'), findsNothing);
+      expect(find.text('API Key 不能为空'), findsNothing);
     });
 
     testWidgets('can enter text in API key field', (tester) async {
@@ -603,7 +603,7 @@ void main() {
 
       // Page 1 description
       expect(
-        find.textContaining('manage calendar'),
+        find.textContaining('管理日历'),
         findsOneWidget,
       );
 
@@ -613,7 +613,7 @@ void main() {
 
       // Page 2 description
       expect(
-        find.textContaining('crop videos'),
+        find.textContaining('裁剪视频'),
         findsOneWidget,
       );
 
@@ -623,7 +623,7 @@ void main() {
 
       // Page 3 description
       expect(
-        find.textContaining('calendar events and emails'),
+        find.textContaining('日历事件并查看邮件'),
         findsOneWidget,
       );
     });
@@ -639,7 +639,7 @@ void main() {
       }
 
       expect(
-        find.textContaining('choose an on-device model'),
+        find.textContaining('导入本地模型'),
         findsOneWidget,
       );
     });

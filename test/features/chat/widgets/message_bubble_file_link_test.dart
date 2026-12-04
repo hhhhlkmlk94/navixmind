@@ -323,7 +323,7 @@ void main() {
       // Should not call openFile
       expect(fileChannelCalls, isEmpty);
       // Should show snackbar
-      expect(find.text('File not found: ghost_file.pdf'), findsOneWidget);
+      expect(find.text('找不到文件：ghost_file.pdf'), findsOneWidget);
     });
 
     testWidgets('openFile returning false falls back gracefully', (tester) async {
@@ -413,7 +413,7 @@ void main() {
       await tapAndSettle(tester, find.text('will_delete.pdf'));
 
       expect(fileChannelCalls, isEmpty);
-      expect(find.text('File not found: will_delete.pdf'), findsOneWidget);
+      expect(find.text('找不到文件：will_delete.pdf'), findsOneWidget);
     });
   });
 

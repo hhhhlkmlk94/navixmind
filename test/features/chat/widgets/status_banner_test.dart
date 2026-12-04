@@ -57,7 +57,7 @@ void main() {
           onRetry: () {},
         ));
 
-        expect(find.text('Retry'), findsNothing);
+        expect(find.text('重试'), findsNothing);
       });
 
       testWidgets('uses surface background color', (tester) async {
@@ -108,7 +108,7 @@ void main() {
           onRetry: () {},
         ));
 
-        expect(find.text('Retry'), findsOneWidget);
+        expect(find.text('重试'), findsOneWidget);
       });
 
       testWidgets('hides retry button when onRetry not provided', (tester) async {
@@ -118,7 +118,7 @@ void main() {
           onRetry: null,
         ));
 
-        expect(find.text('Retry'), findsNothing);
+        expect(find.text('重试'), findsNothing);
       });
 
       testWidgets('calls onRetry when retry button tapped', (tester) async {
@@ -129,7 +129,7 @@ void main() {
           onRetry: () => retryCalled = true,
         ));
 
-        await tester.tap(find.text('Retry'));
+        await tester.tap(find.text('重试'));
         await tester.pump();
 
         expect(retryCalled, isTrue);
@@ -235,7 +235,7 @@ void main() {
           onRetry: () {},
         ));
         expect(find.text('No internet connection'), findsOneWidget);
-        expect(find.text('Retry'), findsOneWidget);
+        expect(find.text('重试'), findsOneWidget);
       });
 
       testWidgets('displays API error', (tester) async {
