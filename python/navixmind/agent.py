@@ -301,10 +301,15 @@ class OpenAICompatibleClient:
                 usage = data.get("usage", {})
                 finish_reason = choice.get("finish_reason") or "stop"
             else:
-                for raw_line in response.iter_lines(decode_unicode=True):
+                # SSE is UTF-8 by definition. Read complete lines as bytes so
+                # Requests cannot apply a conflicting response-header charset
+                # (e.g. ISO-8859-1) before we decode the JSON payload ourselves.
+                # iter_lines assembles transport chunks first, so multibyte UTF-8
+                # characters split across network chunks remain intact.
+                for raw_line in response.iter_lines(decode_unicode=False):
                     if not raw_line:
                         continue
-                    line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
+                    line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else str(raw_line)
                     if not line.startswith("data:"):
                         continue
                     data = line[5:].strip()

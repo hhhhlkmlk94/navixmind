@@ -87,6 +87,42 @@ def test_streaming_client_emits_deltas_and_collects_tool_call(monkeypatch):
     assert response.closed
 
 
+def test_streaming_client_decodes_utf8_even_if_gateway_declares_latin1(monkeypatch):
+    class ByteStreamResponse:
+        status_code = 200
+        # Some gateways omit charset or incorrectly label SSE as Latin-1.
+        headers = {"content-type": "text/event-stream; charset=iso-8859-1"}
+
+        def __init__(self):
+            self.closed = False
+
+        def iter_lines(self, decode_unicode=False):
+            assert decode_unicode is False
+            # These bytes are UTF-8 Chinese text, despite the conflicting header.
+            yield 'data: {"choices":[{"delta":{"content":"你好！有什么可以帮你？"}}]}'.encode('utf-8')
+            yield b'data: [DONE]'
+
+        def close(self):
+            self.closed = True
+
+    response = ByteStreamResponse()
+    emitted = []
+    monkeypatch.setattr('navixmind.agent.requests.post', lambda *a, **kw: response)
+    monkeypatch.setattr('navixmind.agent.get_bridge', lambda: type('Bridge', (), {
+        'stream_delta': lambda self, stream_id, text, action='append': emitted.append((stream_id, text, action)),
+    })())
+    client = OpenAICompatibleClient('key', 'https://example.test/v1', 'model')
+
+    result = client.create_message(
+        [{'role': 'user', 'content': '你好'}], stream_id='utf8-stream'
+    )
+
+    expected = '你好！有什么可以帮你？'
+    assert ''.join(text for _, text, action in emitted if action == 'append') == expected
+    assert result['content'] == [{'type': 'text', 'text': expected}]
+    assert response.closed
+
+
 def test_cloud_config_selects_explicit_model():
     from navixmind.agent import set_api_config, _api_config
 
