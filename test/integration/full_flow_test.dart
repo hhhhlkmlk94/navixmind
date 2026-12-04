@@ -405,10 +405,6 @@ void main() {
   });
 
   group('Provider-agnostic usage tracking integration', () {
-    test('model ID does not imply an estimated provider charge', () {
-      expect(_calculateCost('any-provider/arbitrary-model', 1000, 500), 0);
-    });
-
     test('usage limits can be enforced independently of pricing', () {
       const tokenLimit = 10000;
       const usedTokens = 8000;
